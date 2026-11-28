@@ -2,7 +2,7 @@
   "id": "/smart-route-optimizer/",
   "name": "Smart Route & Toll Optimizer",
   "short_name": "Route Optimizer",
-  "description": "Plan delivery loops and estimate toll budgets in Malaysia.",
+  "description": "Compare delivery route time, toll, fuel and estimated net costs.",
   "start_url": "/smart-route-optimizer/",
   "scope": "/smart-route-optimizer/",
   "display": "standalone",

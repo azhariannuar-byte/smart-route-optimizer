@@ -1,4 +1,7 @@
-Smart Route & Toll Optimizer v3
+Smart Route & Toll Optimizer v4
 
-Replace the existing index.html and sw.js in the repository root. Upload manifest.json and the three PNG icons. The old manifest.webmanifest can remain, but index.html now points to manifest.json. Commit all five updated/new files to main.
-This update fixes the install button visibility bug and uses absolute GitHub Pages paths. It does not add live automatic toll detection.
+Upload/replace these files in the repository root: index.html, sw.js, manifest.json, icon-192.png, icon-512.png, icon-maskable-512.png. README.txt is informational.
+
+New: route comparison calculator. Enter Google Maps distance, duration and displayed toll for each alternative. The app estimates fuel and maintenance reserve and compares operating cost and optional net after payout. Buttons open the normal route and an avoid-tolls route.
+
+Limitation: the app cannot read Google Maps alternative route data or toll fares automatically. Values must be copied from Google Maps by the user. The calculator does not claim live toll detection.

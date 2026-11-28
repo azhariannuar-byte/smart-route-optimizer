@@ -38,7 +38,7 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 <div id="stops"></div>
 <button class="secondary" id="add">+ Add delivery stop</button>
 <div class="actions" style="margin-top:14px">
-<button id="maps">Open full loop in Google Maps</button><button class="secondary" id="waze">Open first leg in Waze</button>
+<button id="maps">Open full loop in Google Maps</button><button class="secondary" id="mapsNoTolls">Open loop · avoid tolls</button><button class="secondary" id="waze">Open first leg in Waze</button>
 </div>
 <p class="sub">Google Maps/Waze may adjust the route or stop order. Check the route before driving. For long routes, Maps may require splitting stops across multiple routes.</p>
 </section>
@@ -61,7 +61,40 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 </section>
 
 <section class="card">
-<h2>4. Copy to Delivery Profit Tracker</h2>
+<h2>4. Compare route cost and estimated net</h2>
+<p class="sub">Google Maps does not share its route alternatives and toll breakdown directly with this app. Open the normal route and the avoid-tolls route in Maps, select each route, then enter the displayed distance, time and toll estimate below. This comparison calculates fuel and maintenance costs using your Myvi settings.</p>
+<div class="warn">Enter the complete loop distance for each option, including the return to Subang Bestari. Enter toll charges shown by Google Maps when available. If Maps does not show a toll amount, leave it blank and treat the result as incomplete.</div>
+<label for="routePayout">Total delivery payout for this route (RM, optional)</label>
+<input id="routePayout" type="number" min="0" step="0.01" placeholder="e.g. 180">
+<div class="row">
+  <div><label for="fuelPrice">Fuel price (RM/L)</label><input id="fuelPrice" type="number" min="0" step="0.01" value="1.99"></div>
+  <div><label for="fuelEfficiency">Fuel efficiency (km/L)</label><input id="fuelEfficiency" type="number" min="1" step="0.1" value="10.5"></div>
+</div>
+<label for="maintenanceRate">Maintenance reserve (RM/km)</label>
+<input id="maintenanceRate" type="number" min="0" step="0.01" value="0.10">
+<div class="sub" style="margin-top:14px"><strong>Enter the values shown by Google Maps for each route</strong></div>
+<div class="card" style="margin:10px 0;padding:14px;background:#f8fbf9;box-shadow:none">
+  <h2 style="font-size:17px">Route A · Suggested / fastest</h2>
+  <div class="row"><div><label for="aKm">Distance (km)</label><input id="aKm" type="number" min="0" step="0.1" placeholder="e.g. 144"></div><div><label for="aMin">Time (minutes)</label><input id="aMin" type="number" min="0" step="1" placeholder="e.g. 187"></div></div>
+  <label for="aToll">Toll shown by Maps (RM)</label><input id="aToll" type="number" min="0" step="0.01" placeholder="e.g. 12.40">
+</div>
+<div class="card" style="margin:10px 0;padding:14px;background:#f8fbf9;box-shadow:none">
+  <h2 style="font-size:17px">Route B · Alternative</h2>
+  <div class="row"><div><label for="bKm">Distance (km)</label><input id="bKm" type="number" min="0" step="0.1" placeholder="e.g. 151"></div><div><label for="bMin">Time (minutes)</label><input id="bMin" type="number" min="0" step="1" placeholder="e.g. 199"></div></div>
+  <label for="bToll">Toll shown by Maps (RM)</label><input id="bToll" type="number" min="0" step="0.01" placeholder="e.g. 5.00">
+</div>
+<div class="card" style="margin:10px 0;padding:14px;background:#f8fbf9;box-shadow:none">
+  <h2 style="font-size:17px">Route C · Avoid tolls / other</h2>
+  <div class="row"><div><label for="cKm">Distance (km)</label><input id="cKm" type="number" min="0" step="0.1" placeholder="e.g. 166"></div><div><label for="cMin">Time (minutes)</label><input id="cMin" type="number" min="0" step="1" placeholder="e.g. 220"></div></div>
+  <label for="cToll">Toll shown by Maps (RM)</label><input id="cToll" type="number" min="0" step="0.01" placeholder="0 if Maps confirms no tolls">
+</div>
+<button id="compareRoutes" class="secondary">Calculate route comparison</button>
+<div id="comparisonResult" aria-live="polite" style="margin-top:12px"></div>
+<p class="sub">Estimated operating cost = fuel + toll + maintenance reserve. Estimated net = payout − operating cost, if payout is entered. These are planning estimates, not actual vehicle costs or guaranteed Maps toll charges.</p>
+</section>
+
+<section class="card">
+<h2>5. Copy to Delivery Profit Tracker</h2>
 <p class="sub">Enter Google Maps' total distance after checking the route. The app adds your estimated toll budget to the copied text.</p>
 <label for="km">Google Maps total distance (km)</label><input id="km" type="number" min="0" step="0.1" placeholder="e.g. 132">
 <div class="actions"><button id="copy">Copy distance + toll</button><button class="secondary" id="copyRoute">Copy stop sequence</button></div>
@@ -102,12 +135,47 @@ addStop();addStop();
 function renderTolls(){ $('tolls').innerHTML=tollData.map((t,i)=>`<div class="tollrow"><div><strong>${t[0]}</strong><small>${t[1]} · RM${t[2].toFixed(2)} / pass</small></div><input type="checkbox" aria-label="Select ${t[0]} ${t[1]}" data-i="${i}" class="tick"><input type="number" min="0" step="1" value="1" data-q="${i}" aria-label="Number of ${t[1]} passes"></div>`).join('');$('tolls').querySelectorAll('input').forEach(x=>x.addEventListener('input',calc))}
 function calc(){let known=0;$('tolls').querySelectorAll('.tick:checked').forEach(x=>{let i=+x.dataset.i;let q=+$('tolls').querySelector(`[data-q="${i}"]`).value||0;known+=tollData[i][2]*q});let manual=Math.max(0,+$('manual').value||0),buffer=Math.max(0,+$('buffer').value||0)/100;let total=(known+manual)*(1+buffer);$('knownTotal').textContent='RM'+known.toFixed(2);$('manualTotal').textContent='RM'+manual.toFixed(2);$('grandTotal').textContent='RM'+total.toFixed(2);return {known,manual,total}}
 function routePoints(){let p=[$('home').value.trim()];if($('helper').checked)p.push($('helperAddr').value.trim());p.push($('hub').value.trim(),...stops());if($('helper').checked)p.push($('helperAddr').value.trim());p.push($('home').value.trim());return p.filter(Boolean)}
-function mapsUrl(){let p=routePoints();let origin=encodeURIComponent(p[0]),dest=encodeURIComponent(p[p.length-1]),way=p.slice(1,-1).map(encodeURIComponent).join('%7C');return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}&waypoints=${way}&travelmode=driving`}
+function mapsUrl(avoidTolls=false){let p=routePoints();let origin=encodeURIComponent(p[0]),dest=encodeURIComponent(p[p.length-1]),way=p.slice(1,-1).map(encodeURIComponent).join('%7C');return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}&waypoints=${way}&travelmode=driving${avoidTolls?'&avoid=tolls':''}`}
 $('add').onclick=()=>addStop();$('tolls').addEventListener('input',calc);$('manual').addEventListener('input',calc);$('buffer').addEventListener('input',calc);
-$('maps').onclick=()=>window.open(mapsUrl(),'_blank','noopener');
+$('maps').onclick=()=>window.open(mapsUrl(false),'_blank','noopener');$('mapsNoTolls').onclick=()=>window.open(mapsUrl(true),'_blank','noopener');
 $('waze').onclick=()=>{let p=routePoints();window.open('https://www.waze.com/ul?ll=&navigate=yes&q='+encodeURIComponent(p[0]+' to '+p[1]),'_blank','noopener')};
 $('copy').onclick=async()=>{let c=calc(),km=+$('km').value||0;let txt=`Estimated route distance: ${km.toFixed(1)} km\nEstimated toll budget (incl. ${$('buffer').value}% buffer): RM${c.total.toFixed(2)}`;try{await navigator.clipboard.writeText(txt);$('status').textContent='Copied. Paste the distance and toll into Delivery Profit Tracker.'}catch(e){$('status').textContent=txt}};
 $('copyRoute').onclick=async()=>{let txt=routePoints().map((p,i)=>`${i+1}. ${p}`).join('\n');try{await navigator.clipboard.writeText(txt);$('status').textContent='Stop sequence copied.'}catch(e){$('status').textContent=txt}};
+
+
+function money(v){return 'RM'+v.toFixed(2)}
+function compareRoutes(){
+ const fuelPrice=Math.max(0,Number($('fuelPrice').value)||0);
+ const efficiency=Math.max(0,Number($('fuelEfficiency').value)||0);
+ const maintenanceRate=Math.max(0,Number($('maintenanceRate').value)||0);
+ const payoutText=$('routePayout').value.trim();
+ const payout=payoutText===''?null:Math.max(0,Number(payoutText)||0);
+ const routes=[
+  {name:'A · Suggested / fastest',km:Number($('aKm').value),mins:Number($('aMin').value),tollText:$('aToll').value},
+  {name:'B · Alternative',km:Number($('bKm').value),mins:Number($('bMin').value),tollText:$('bToll').value},
+  {name:'C · Avoid tolls / other',km:Number($('cKm').value),mins:Number($('cMin').value),tollText:$('cToll').value}
+ ];
+ const valid=routes.filter(r=>Number.isFinite(r.km)&&r.km>0&&Number.isFinite(r.mins)&&r.mins>=0&&r.tollText.trim()!==''&&Number.isFinite(Number(r.tollText))&&Number(r.tollText)>=0);
+ if(!valid.length){
+  $('comparisonResult').innerHTML='<div class="warn">Enter distance, time and toll amount for at least one route. Use 0 for toll only when Google Maps confirms the route has no tolls.</div>';
+  return;
+ }
+ const results=valid.map(r=>{
+  const toll=Number(r.tollText);
+  const fuel=efficiency>0?(r.km/efficiency)*fuelPrice:NaN;
+  const maintenance=r.km*maintenanceRate;
+  const cost=fuel+toll+maintenance;
+  return {...r,toll,fuel,maintenance,cost,net:payout===null?null:payout-cost};
+ }).sort((a,b)=>a.cost-b.cost);
+ const fastest=[...results].sort((a,b)=>a.mins-b.mins)[0];
+ const cheapest=results[0];
+ const bestNet=payout===null?null:[...results].sort((a,b)=>b.net-a.net)[0];
+ const fmtTime=m=>`${Math.floor(m/60)}h ${Math.round(m%60)}m`;
+ let rows=results.map((r,i)=>`<tr><td><strong>${r.name}</strong>${r===cheapest?'<small style="display:block;color:#147653">Lowest operating cost</small>':''}${r===fastest?'<small style="display:block;color:#147653">Fastest entered</small>':''}${r===bestNet?'<small style="display:block;color:#147653">Highest estimated net</small>':''}</td><td>${r.km.toFixed(1)} km<br>${fmtTime(r.mins)}</td><td>${money(r.toll)}</td><td>${money(r.fuel)}</td><td>${money(r.maintenance)}</td><td><strong>${money(r.cost)}</strong>${r.net===null?'':`<br><small>Net ${money(r.net)}</small>`}</td></tr>`).join('');
+ $('comparisonResult').innerHTML=`<div class="metric"><small>${payout===null?'Lowest estimated operating cost':'Highest estimated net among entered routes'}</small><strong>${bestNet?bestNet.name:cheapest.name}</strong><div class="sub">Operating cost ${money(bestNet?bestNet.cost:cheapest.cost)}${bestNet?` · Estimated net ${money(bestNet.net)}`:''}</div></div><div style="overflow-x:auto;margin-top:12px"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>${['Route','Distance / time','Toll','Fuel','Maintenance','Total cost / net'].map(x=>`<th style="text-align:left;padding:8px;border-bottom:1px solid var(--line)">${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+$('compareRoutes').onclick=compareRoutes;
+['routePayout','fuelPrice','fuelEfficiency','maintenanceRate','aKm','aMin','aToll','bKm','bMin','bToll','cKm','cMin','cToll'].forEach(id=>$(id).addEventListener('input',()=>{if($('comparisonResult').innerHTML.trim())compareRoutes()}));
 
 function suggestCorridors(){
  const text=routePoints().join(' ').toLowerCase();
