@@ -25,7 +25,7 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 @media(max-width:420px){.tollrow{grid-template-columns:1fr 62px 76px}.tollrow input{font-size:14px;padding:8px}.actions{grid-template-columns:1fr}}
 </style></head>
 <body>
-<header><h1>Smart Route & Toll Optimizer</h1><p>Plan the loop, budget tolls, then navigate.</p></header>
+<header><h1>Smart Route & Toll Optimizer</h1><p>Plan the loop, budget tolls, then navigate.</p><button id="installApp" class="gold" hidden style="margin-top:14px">Install app</button><p id="installNote" class="sub" style="color:#e3f4ec;margin-top:8px">You can add this app to your home screen from Chrome.</p></header>
 <main>
 <section class="card">
 <h2>1. Build your delivery loop</h2>
@@ -44,7 +44,13 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 </section>
 
 <section class="card">
-<h2>2. Selangor toll budget · Class 1 car</h2>
+<h2>2. Toll corridor suggestions</h2>
+<p class="sub">This checks the area names you entered and suggests Selangor highways that may be relevant. It does not read the live Google Maps route, so treat suggestions as a checklist, not confirmed toll passages.</p>
+<button id="suggestTolls" class="secondary">Suggest likely toll corridors</button>
+<div id="suggestionResult" class="sub" style="margin-top:10px" aria-live="polite">No suggestions yet.</div>
+</section>
+<section class="card">
+<h2>3. Selangor toll budget · Class 1 car</h2>
 <p class="sub">Select each plaza pass you expect to use and set its quantity. The figures below are reference rates, not a route-specific toll quote. Repeated passes should be counted separately.</p>
 <div id="tolls"></div>
 <div class="row" style="margin-top:12px"><div class="metric"><small>Selected plaza tolls</small><strong id="knownTotal">RM0.00</strong></div><div class="metric"><small>Manual / closed-system allowance</small><strong id="manualTotal">RM0.00</strong></div></div>
@@ -55,7 +61,7 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 </section>
 
 <section class="card">
-<h2>3. Copy to Delivery Profit Tracker</h2>
+<h2>4. Copy to Delivery Profit Tracker</h2>
 <p class="sub">Enter Google Maps' total distance after checking the route. The app adds your estimated toll budget to the copied text.</p>
 <label for="km">Google Maps total distance (km)</label><input id="km" type="number" min="0" step="0.1" placeholder="e.g. 132">
 <div class="actions"><button id="copy">Copy distance + toll</button><button class="secondary" id="copyRoute">Copy stop sequence</button></div>
@@ -102,5 +108,29 @@ $('maps').onclick=()=>window.open(mapsUrl(),'_blank','noopener');
 $('waze').onclick=()=>{let p=routePoints();window.open('https://www.waze.com/ul?ll=&navigate=yes&q='+encodeURIComponent(p[0]+' to '+p[1]),'_blank','noopener')};
 $('copy').onclick=async()=>{let c=calc(),km=+$('km').value||0;let txt=`Estimated route distance: ${km.toFixed(1)} km\nEstimated toll budget (incl. ${$('buffer').value}% buffer): RM${c.total.toFixed(2)}`;try{await navigator.clipboard.writeText(txt);$('status').textContent='Copied. Paste the distance and toll into Delivery Profit Tracker.'}catch(e){$('status').textContent=txt}};
 $('copyRoute').onclick=async()=>{let txt=routePoints().map((p,i)=>`${i+1}. ${p}`).join('\n');try{await navigator.clipboard.writeText(txt);$('status').textContent='Stop sequence copied.'}catch(e){$('status').textContent=txt}};
+
+function suggestCorridors(){
+ const text=routePoints().join(' ').toLowerCase();
+ const rules=[
+  {name:'GCE (Guthrie Corridor Expressway)',keys:['shah alam','subang bestari','sungai buloh','elmina','bukit jelutong','kuang']},
+  {name:'DASH',keys:['kota damansara','damansara','kwasa','rrim','penchala']},
+  {name:'LDP',keys:['petaling jaya','pj','sunway','puchong','kelana jaya','damansara']},
+  {name:'SPRINT',keys:['damansara','bangsar','pantai','bukit kiara','kuala lumpur']},
+  {name:'KESAS',keys:['shah alam','kemuning','klang','puchong','sunway','bukit rimau']},
+  {name:'LATAR',keys:['ijok','kuang','kuala selangor','kundang','rawang','templ er','templ er'.replace(' ','')]},
+  {name:'SILK',keys:['kajang','bangi','cheras','sungai balak','sungai long']},
+  {name:'BESRAYA',keys:['serdang','mines','sungai besi','loke yew','kajang','bangi']}
+ ];
+ const found=rules.filter(r=>r.keys.some(k=>text.includes(k)));
+ const out=$('suggestionResult');
+ if(!found.length){out.textContent='No corridor could be suggested from the address text. Check the route in Google Maps and use the toll reference list below.';return;}
+ out.innerHTML='<strong>Possible corridors to check:</strong><ul>'+found.map(r=>'<li>'+r.name+'</li>').join('')+'</ul><span>These are area-based hints only. They do not confirm that the route uses these highways or determine the exact plazas/charges.</span>';
+}
+$('suggestTolls').onclick=suggestCorridors;
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('installApp').hidden=false;$('installNote').textContent='Install this app for a standalone home-screen experience.'});
+$('installApp').onclick=async()=>{if(!deferredInstall){$('installNote').textContent='Use Chrome menu ⋮ → Add to Home screen / Install app.';return;}deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$('installApp').hidden=true};
+window.addEventListener('appinstalled',()=>{$('installNote').textContent='App installed.';$('installApp').hidden=true});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 renderTolls();calc();
 </script></body></html>
