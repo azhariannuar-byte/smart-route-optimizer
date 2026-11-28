@@ -1,0 +1,42 @@
+{
+  "id": "/smart-route-optimizer/",
+  "name": "Smart Route & Toll Optimizer",
+  "short_name": "Route Optimizer",
+  "description": "Plan delivery loops and estimate toll budgets in Malaysia.",
+  "start_url": "/smart-route-optimizer/",
+  "scope": "/smart-route-optimizer/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
+  "background_color": "#f2f7f3",
+  "theme_color": "#0b4d3b",
+  "categories": [
+    "business",
+    "navigation",
+    "productivity"
+  ],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/smart-route-optimizer/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/smart-route-optimizer/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/smart-route-optimizer/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

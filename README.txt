@@ -1,13 +1,4 @@
-Smart Route & Toll Optimizer v2
+Smart Route & Toll Optimizer v3
 
-Upload/replace these files in the GitHub repository root:
-- index.html
-- sw.js
-- manifest.webmanifest
-- icon-192.png
-- icon-512.png
-- icon-maskable-512.png
-
-This version adds a valid PWA manifest with app icons, standalone display, service-worker caching, an install prompt when supported, and area-based toll corridor suggestions.
-
-Toll suggestions are NOT live route detection. They are address-keyword hints only. Confirm the actual route and tolls in Google Maps / with the toll operator. The built-in toll figures remain planning references and may not reflect every route or current charge.
+Replace the existing index.html and sw.js in the repository root. Upload manifest.json and the three PNG icons. The old manifest.webmanifest can remain, but index.html now points to manifest.json. Commit all five updated/new files to main.
+This update fixes the install button visibility bug and uses absolute GitHub Pages paths. It does not add live automatic toll detection.

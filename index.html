@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b4d3b"><link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b4d3b"><link rel="manifest" href="/smart-route-optimizer/manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="/smart-route-optimizer/icon-192.png"><link rel="apple-touch-icon" href="/smart-route-optimizer/icon-192.png">
 <title>Smart Route & Toll Optimizer</title>
 <style>
 :root{--green:#0b4d3b;--green2:#147653;--pale:#eaf4ef;--gold:#f6bd45;--ink:#19372d;--muted:#68766f;--line:#dce5df}
@@ -13,7 +13,7 @@ main{max-width:760px;margin:auto;padding:16px 14px 40px}.card{background:white;b
 h2{font-size:19px;margin:0 0 12px}.sub{color:var(--muted);font-size:13px;line-height:1.5}
 label{display:block;font-weight:650;font-size:14px;margin:12px 0 6px}
 input,select{width:100%;padding:13px;border:1px solid #cbd8d0;border-radius:12px;background:white;color:var(--ink);font:inherit}
-button,.btn{border:0;border-radius:13px;padding:13px 15px;background:var(--green);color:white;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button[hidden]{display:none!important}button,.btn{border:0;border-radius:13px;padding:13px 15px;background:var(--green);color:white;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px}
 button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button.gold{background:var(--gold);color:#4c3710}
 .row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.stop{display:grid;grid-template-columns:1fr auto;gap:8px;margin:9px 0}.stop button{background:#fae9e8;color:#9c3838;padding:8px 13px}
 .tog{display:flex;align-items:center;gap:9px;margin:10px 0}.tog input{width:auto;transform:scale(1.2)}
@@ -128,9 +128,42 @@ function suggestCorridors(){
 }
 $('suggestTolls').onclick=suggestCorridors;
 let deferredInstall=null;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('installApp').hidden=false;$('installNote').textContent='Install this app for a standalone home-screen experience.'});
-$('installApp').onclick=async()=>{if(!deferredInstall){$('installNote').textContent='Use Chrome menu ⋮ → Add to Home screen / Install app.';return;}deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$('installApp').hidden=true};
-window.addEventListener('appinstalled',()=>{$('installNote').textContent='App installed.';$('installApp').hidden=true});
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+if (isStandalone) {
+  $('installApp').hidden = true;
+  $('installNote').textContent = 'App is running in installed mode.';
+} else {
+  $('installApp').hidden = true;
+  $('installNote').textContent = 'If Chrome offers installation, the Install app button will appear here. Otherwise use Chrome menu → Add to Home screen.';
+}
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  deferredInstall=e;
+  $('installApp').hidden=false;
+  $('installNote').textContent='Chrome is ready to install this app.';
+});
+$('installApp').onclick=async()=>{
+  if(!deferredInstall){
+    $('installNote').textContent='Chrome has not made the install prompt available yet. Use Chrome menu → Add to Home screen, or try again after reopening the app in Chrome.';
+    return;
+  }
+  const promptEvent=deferredInstall;
+  deferredInstall=null;
+  await promptEvent.prompt();
+  const choice=await promptEvent.userChoice;
+  $('installNote').textContent=choice.outcome==='accepted'?'Installation accepted. Follow the Android confirmation.':'Installation was not completed.';
+  $('installApp').hidden=true;
+};
+window.addEventListener('appinstalled',()=>{
+  $('installNote').textContent='App installed.';
+  $('installApp').hidden=true;
+});
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('/smart-route-optimizer/sw.js',{scope:'/smart-route-optimizer/'}).catch(err=>{
+      $('installNote').textContent='App is usable, but offline setup failed: '+err.message;
+    });
+  });
+}
 renderTolls();calc();
 </script></body></html>
