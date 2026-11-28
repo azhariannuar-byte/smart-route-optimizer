@@ -45,13 +45,14 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 
 <section class="card">
 <h2>2. Toll corridor suggestions</h2>
-<p class="sub">This checks the area names you entered and suggests Selangor highways that may be relevant. It does not read the live Google Maps route, so treat suggestions as a checklist, not confirmed toll passages.</p>
+<p class="sub">Check the delivery addresses for likely Selangor highways. When a corridor is suggested, its listed plazas appear in Section 3 and are pre-selected as candidates. Review the list and untick any plaza your Google Maps route does not use.</p>
 <button id="suggestTolls" class="secondary">Suggest likely toll corridors</button>
 <div id="suggestionResult" class="sub" style="margin-top:10px" aria-live="polite">No suggestions yet.</div>
 </section>
 <section class="card">
 <h2>3. Selangor toll budget · Class 1 car</h2>
-<p class="sub">Select each plaza pass you expect to use and set its quantity. The figures below are reference rates, not a route-specific toll quote. Repeated passes should be counted separately.</p>
+<p class="sub">Suggested corridors from Section 2 appear here automatically. Candidate plazas are pre-selected to make budgeting faster; untick any plaza not used by your actual route. Set quantities for repeated passes. Rates are references, not a live toll quote.</p>
+<div id="tollHint" class="sub" style="margin-bottom:8px">Run the corridor suggestion to populate likely toll plazas.</div>
 <div id="tolls"></div>
 <div class="row" style="margin-top:12px"><div class="metric"><small>Selected plaza tolls</small><strong id="knownTotal">RM0.00</strong></div><div class="metric"><small>Manual / closed-system allowance</small><strong id="manualTotal">RM0.00</strong></div></div>
 <label for="manual">Additional estimated tolls (e.g. PLUS/NKVE entry–exit journey)</label><input id="manual" type="number" min="0" step="0.01" value="0">
@@ -61,40 +62,7 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 </section>
 
 <section class="card">
-<h2>4. Compare route cost and estimated net</h2>
-<p class="sub">Google Maps does not share its route alternatives and toll breakdown directly with this app. Open the normal route and the avoid-tolls route in Maps, select each route, then enter the displayed distance, time and toll estimate below. This comparison calculates fuel and maintenance costs using your Myvi settings.</p>
-<div class="warn">Enter the complete loop distance for each option, including the return to Subang Bestari. Enter toll charges shown by Google Maps when available. If Maps does not show a toll amount, leave it blank and treat the result as incomplete.</div>
-<label for="routePayout">Total delivery payout for this route (RM, optional)</label>
-<input id="routePayout" type="number" min="0" step="0.01" placeholder="e.g. 180">
-<div class="row">
-  <div><label for="fuelPrice">Fuel price (RM/L)</label><input id="fuelPrice" type="number" min="0" step="0.01" value="1.99"></div>
-  <div><label for="fuelEfficiency">Fuel efficiency (km/L)</label><input id="fuelEfficiency" type="number" min="1" step="0.1" value="10.5"></div>
-</div>
-<label for="maintenanceRate">Maintenance reserve (RM/km)</label>
-<input id="maintenanceRate" type="number" min="0" step="0.01" value="0.10">
-<div class="sub" style="margin-top:14px"><strong>Enter the values shown by Google Maps for each route</strong></div>
-<div class="card" style="margin:10px 0;padding:14px;background:#f8fbf9;box-shadow:none">
-  <h2 style="font-size:17px">Route A · Suggested / fastest</h2>
-  <div class="row"><div><label for="aKm">Distance (km)</label><input id="aKm" type="number" min="0" step="0.1" placeholder="e.g. 144"></div><div><label for="aMin">Time (minutes)</label><input id="aMin" type="number" min="0" step="1" placeholder="e.g. 187"></div></div>
-  <label for="aToll">Toll shown by Maps (RM)</label><input id="aToll" type="number" min="0" step="0.01" placeholder="e.g. 12.40">
-</div>
-<div class="card" style="margin:10px 0;padding:14px;background:#f8fbf9;box-shadow:none">
-  <h2 style="font-size:17px">Route B · Alternative</h2>
-  <div class="row"><div><label for="bKm">Distance (km)</label><input id="bKm" type="number" min="0" step="0.1" placeholder="e.g. 151"></div><div><label for="bMin">Time (minutes)</label><input id="bMin" type="number" min="0" step="1" placeholder="e.g. 199"></div></div>
-  <label for="bToll">Toll shown by Maps (RM)</label><input id="bToll" type="number" min="0" step="0.01" placeholder="e.g. 5.00">
-</div>
-<div class="card" style="margin:10px 0;padding:14px;background:#f8fbf9;box-shadow:none">
-  <h2 style="font-size:17px">Route C · Avoid tolls / other</h2>
-  <div class="row"><div><label for="cKm">Distance (km)</label><input id="cKm" type="number" min="0" step="0.1" placeholder="e.g. 166"></div><div><label for="cMin">Time (minutes)</label><input id="cMin" type="number" min="0" step="1" placeholder="e.g. 220"></div></div>
-  <label for="cToll">Toll shown by Maps (RM)</label><input id="cToll" type="number" min="0" step="0.01" placeholder="0 if Maps confirms no tolls">
-</div>
-<button id="compareRoutes" class="secondary">Calculate route comparison</button>
-<div id="comparisonResult" aria-live="polite" style="margin-top:12px"></div>
-<p class="sub">Estimated operating cost = fuel + toll + maintenance reserve. Estimated net = payout − operating cost, if payout is entered. These are planning estimates, not actual vehicle costs or guaranteed Maps toll charges.</p>
-</section>
-
-<section class="card">
-<h2>5. Copy to Delivery Profit Tracker</h2>
+<h2>4. Copy to Delivery Profit Tracker</h2>
 <p class="sub">Enter Google Maps' total distance after checking the route. The app adds your estimated toll budget to the copied text.</p>
 <label for="km">Google Maps total distance (km)</label><input id="km" type="number" min="0" step="0.1" placeholder="e.g. 132">
 <div class="actions"><button id="copy">Copy distance + toll</button><button class="secondary" id="copyRoute">Copy stop sequence</button></div>
@@ -132,7 +100,15 @@ let stopCount=0;
 function addStop(value=""){stopCount++;const wrap=document.createElement('div');wrap.className='stop';wrap.innerHTML=`<input aria-label="Delivery stop ${stopCount}" placeholder="Company / address / postcode" value="${value.replace(/"/g,'&quot;')}"><button type="button" aria-label="Remove stop">×</button>`;wrap.querySelector('button').onclick=()=>{wrap.remove()};$('stops').append(wrap)}
 function stops(){return [...$('stops').querySelectorAll('input')].map(x=>x.value.trim()).filter(Boolean)}
 addStop();addStop();
-function renderTolls(){ $('tolls').innerHTML=tollData.map((t,i)=>`<div class="tollrow"><div><strong>${t[0]}</strong><small>${t[1]} · RM${t[2].toFixed(2)} / pass</small></div><input type="checkbox" aria-label="Select ${t[0]} ${t[1]}" data-i="${i}" class="tick"><input type="number" min="0" step="1" value="1" data-q="${i}" aria-label="Number of ${t[1]} passes"></div>`).join('');$('tolls').querySelectorAll('input').forEach(x=>x.addEventListener('input',calc))}
+function renderTolls(corridors=null){
+ const visible=tollData.map((t,i)=>({t,i})).filter(x=>corridors===null||corridors.includes(x.t[0]));
+ $('tolls').innerHTML=visible.map(({t,i})=>`<div class="tollrow"><div><strong>${t[0]}</strong><small>${t[1]} · RM${t[2].toFixed(2)} / pass</small></div><input type="checkbox" aria-label="Select ${t[0]} ${t[1]}" data-i="${i}" class="tick" ${corridors&&corridors.includes(t[0])?'checked':''}><input type="number" min="0" step="1" value="1" data-q="${i}" aria-label="Number of ${t[1]} passes"></div>`).join('');
+ $('tolls').querySelectorAll('input').forEach(x=>x.addEventListener('input',calc));
+ if(corridors===null)$('tollHint').textContent='All reference plazas are shown. Run Section 2 to filter and pre-select likely corridor candidates.';
+ else if(!visible.length)$('tollHint').textContent='No corridor matched the entered areas. No plazas have been selected; check the route manually.';
+ else $('tollHint').textContent='Pre-selected candidates: '+[...new Set(visible.map(x=>x.t[0]))].join(', ')+'. Review and untick plazas not used by your route.';
+ calc();
+}
 function calc(){let known=0;$('tolls').querySelectorAll('.tick:checked').forEach(x=>{let i=+x.dataset.i;let q=+$('tolls').querySelector(`[data-q="${i}"]`).value||0;known+=tollData[i][2]*q});let manual=Math.max(0,+$('manual').value||0),buffer=Math.max(0,+$('buffer').value||0)/100;let total=(known+manual)*(1+buffer);$('knownTotal').textContent='RM'+known.toFixed(2);$('manualTotal').textContent='RM'+manual.toFixed(2);$('grandTotal').textContent='RM'+total.toFixed(2);return {known,manual,total}}
 function routePoints(){let p=[$('home').value.trim()];if($('helper').checked)p.push($('helperAddr').value.trim());p.push($('hub').value.trim(),...stops());if($('helper').checked)p.push($('helperAddr').value.trim());p.push($('home').value.trim());return p.filter(Boolean)}
 function mapsUrl(avoidTolls=false){let p=routePoints();let origin=encodeURIComponent(p[0]),dest=encodeURIComponent(p[p.length-1]),way=p.slice(1,-1).map(encodeURIComponent).join('%7C');return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}&waypoints=${way}&travelmode=driving${avoidTolls?'&avoid=tolls':''}`}
@@ -180,19 +156,24 @@ $('compareRoutes').onclick=compareRoutes;
 function suggestCorridors(){
  const text=routePoints().join(' ').toLowerCase();
  const rules=[
-  {name:'GCE (Guthrie Corridor Expressway)',keys:['shah alam','subang bestari','sungai buloh','elmina','bukit jelutong','kuang']},
-  {name:'DASH',keys:['kota damansara','damansara','kwasa','rrim','penchala']},
-  {name:'LDP',keys:['petaling jaya','pj','sunway','puchong','kelana jaya','damansara']},
-  {name:'SPRINT',keys:['damansara','bangsar','pantai','bukit kiara','kuala lumpur']},
-  {name:'KESAS',keys:['shah alam','kemuning','klang','puchong','sunway','bukit rimau']},
-  {name:'LATAR',keys:['ijok','kuang','kuala selangor','kundang','rawang','templ er','templ er'.replace(' ','')]},
-  {name:'SILK',keys:['kajang','bangi','cheras','sungai balak','sungai long']},
-  {name:'BESRAYA',keys:['serdang','mines','sungai besi','loke yew','kajang','bangi']}
+  {code:'GCE',name:'GCE (Guthrie Corridor Expressway)',keys:['shah alam','subang bestari','sungai buloh','elmina','bukit jelutong','kuang']},
+  {code:'DASH',name:'DASH',keys:['kota damansara','damansara','kwasa','rrim','penchala']},
+  {code:'LDP',name:'LDP',keys:['petaling jaya','pj','sunway','puchong','kelana jaya','damansara']},
+  {code:'SPRINT',name:'SPRINT',keys:['damansara','bangsar','pantai','bukit kiara','kuala lumpur']},
+  {code:'KESAS',name:'KESAS',keys:['shah alam','kemuning','klang','puchong','sunway','bukit rimau']},
+  {code:'LATAR',name:'LATAR',keys:['ijok','kuang','kuala selangor','kundang','rawang','templ er'.replace(' ','')]},
+  {code:'SILK',name:'SILK',keys:['kajang','bangi','cheras','sungai balak','sungai long']},
+  {code:'BESRAYA',name:'BESRAYA',keys:['serdang','mines','sungai besi','loke yew','kajang','bangi']}
  ];
  const found=rules.filter(r=>r.keys.some(k=>text.includes(k)));
  const out=$('suggestionResult');
- if(!found.length){out.textContent='No corridor could be suggested from the address text. Check the route in Google Maps and use the toll reference list below.';return;}
- out.innerHTML='<strong>Possible corridors to check:</strong><ul>'+found.map(r=>'<li>'+r.name+'</li>').join('')+'</ul><span>These are area-based hints only. They do not confirm that the route uses these highways or determine the exact plazas/charges.</span>';
+ if(!found.length){
+  out.textContent='No corridor could be suggested from the entered areas. Check the route in Google Maps and select toll plazas manually.';
+  renderTolls([]);
+  return;
+ }
+ out.innerHTML='<strong>Possible corridors to check:</strong><ul>'+found.map(r=>'<li>'+r.name+'</li>').join('')+'</ul><span>Section 3 now shows and pre-selects the reference plazas for these corridors. This is an area-based shortlist, not confirmation that your route passes every listed plaza. Untick any that do not apply.</span>';
+ renderTolls(found.map(r=>r.code));
 }
 $('suggestTolls').onclick=suggestCorridors;
 let deferredInstall=null;
@@ -233,5 +214,5 @@ if('serviceWorker' in navigator){
     });
   });
 }
-renderTolls();calc();
+renderTolls(null);calc();
 </script></body></html>

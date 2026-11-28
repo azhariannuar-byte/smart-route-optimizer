@@ -2,7 +2,7 @@
   "id": "/smart-route-optimizer/",
   "name": "Smart Route & Toll Optimizer",
   "short_name": "Route Optimizer",
-  "description": "Compare delivery route time, toll, fuel and estimated net costs.",
+  "description": "Plan delivery loops and shortlist toll plazas from likely highway corridors.",
   "start_url": "/smart-route-optimizer/",
   "scope": "/smart-route-optimizer/",
   "display": "standalone",
