@@ -38,20 +38,21 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 <label for="home">Home base / start and finish</label><input id="home" value="Subang Bestari, Shah Alam, Selangor, Malaysia">
 <div class="tog"><input type="checkbox" id="helper" checked><label for="helper" style="margin:0">Include helper pickup and drop-off at Gugusan Melur</label></div>
 <label for="helperAddr">Helper location</label><input id="helperAddr" value="Gugusan Melur D, Kota Damansara, Selangor, Malaysia">
+<label for="preHub">Pre-Hub Feeder Stop (optional)</label><input id="preHub" placeholder="Optional pickup / feeder stop before Konica Minolta">
 <label for="hub">Main collection hub</label><input id="hub" value="Konica Minolta Business Solutions (M) Sdn Bhd, Section 13, Shah Alam, Selangor, Malaysia">
 <label>Delivery stops (company name, address or postcode)</label>
 <div id="stops"></div>
 <button class="secondary" id="add">+ Add delivery stop</button>
 <div class="actions" style="margin-top:14px">
-<button id="maps">Open full loop in Google Maps</button><button class="secondary" id="mapsNoTolls">Open loop · avoid tolls</button><button class="secondary" id="waze">Open first leg in Waze</button>
+<button id="maps">Open Full Loop in Google Maps</button><button class="secondary" id="mapsNoTolls">Open loop · avoid tolls</button><button class="secondary" id="waze">Open first leg in Waze</button>
 </div>
 <p class="sub">Google Maps/Waze may adjust the route or stop order. Check the route before driving. For long routes, Maps may require splitting stops across multiple routes.</p>
 </section>
 
 <section class="card">
 <h2>2. Toll corridor suggestions</h2>
-<p class="sub">Check the delivery addresses for likely Selangor highways. A suggestion narrows the plaza list to corridors worth checking; it does not select any toll. Confirm each plaza against Google Maps or Waze.</p>
-<button id="suggestTolls" class="secondary">Suggest likely toll corridors</button>
+<p class="sub">Classifies your delivery stops into the furthest matching zone profile, resets every plaza first, then selects only the specified Class 1 plazas and pass counts. Treat this as a planning profile and confirm the actual route in Waze or Google Maps.</p>
+<button id="suggestTolls" class="secondary">Auto-Estimate Route Tolls</button>
 <div id="suggestionResult" class="sub" style="margin-top:10px" aria-live="polite">No suggestions yet.</div>
 </section>
 <section class="card">
@@ -65,7 +66,7 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 <button type="button" class="secondary toll-filter" data-filter="SPRINT">SPRINT</button>
 <button type="button" class="secondary toll-filter" data-filter="KESAS">KESAS</button>
 </div>
-<p class="sub">Use the filter to find the toll plaza shown by Waze or Google Maps. No plaza is pre-selected. Tick only tolls you expect to pass, then set repeated-pass quantities. Rates are references, not a live toll quote.</p>
+<p class="sub">Auto-estimate applies the zone profile below. You can still adjust selections after checking Waze or Google Maps. Rates are planning references, not a live toll quote.</p>
 <div id="tollHint" class="sub" style="margin-bottom:8px">Run the corridor suggestion to populate likely toll plazas.</div>
 <div id="tolls"></div>
 <div class="row" style="margin-top:12px"><div class="metric"><small>Selected plaza tolls</small><strong id="knownTotal">RM0.00</strong></div><div class="metric"><small>Manual / closed-system allowance</small><strong id="manualTotal">RM0.00</strong></div></div>
@@ -101,10 +102,10 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 <li>SPRINT: Damansara RM2.00; Pantai RM2.50; Bukit Kiara RM3.00.</li>
 <li>KESAS: listed plazas RM2.00 each.</li>
 <li>Guthrie/GCE: listed plazas RM1.75 each.</li>
-<li>SILK: listed plazas RM1.66 each.</li>
+<li>SILK: Sungai Ramal, Sungai Balak and Bukit Kajang RM1.80 each.</li>
 <li>DASH: RRIM/Kwasa Damansara RM2.30.</li>
 <li>LATAR: Ijok/Kuang/Taman Rimba Templer RM2.50; Kundang Barat/Timur RM1.30; Eco Grandeur RM1.15.</li>
-<li>BESRAYA: Mines North/South and Loke Yew RM1.85 each.</li>
+<li>BESRAYA: Mines (North/South) and Loke Yew RM1.85 each.</li>
 </ul>
 <p class="sub">Reference list: <a href="https://lapan-nav.com/ms/toll-fares" target="_blank" rel="noopener">LAPAN Nav toll table</a>; <a href="https://www.prolintas.com.my/dash/" target="_blank" rel="noopener">PROLINTAS DASH</a>; <a href="https://www.latar.com.my/kutipan-tol-di-plaza-tol-eco-grandeur-lebuhraya-latar-berkuat-kuasa-mulai-7-ogos-2026" target="_blank" rel="noopener">LATAR official notice</a>.</p>
 </section>
@@ -116,7 +117,7 @@ const tollData=[
 ["SPRINT","Damansara",2.00],["SPRINT","Pantai",2.50],["SPRINT","Bukit Kiara",3.00],
 ["KESAS","Awan Besar (East)",2.00],["KESAS","Awan Besar (West)",2.00],["KESAS","Kemuning",2.00],["KESAS","Sunway",2.00],
 ["GCE","Bukit Jelutong",1.75],["GCE","Elmina",1.75],["GCE","Lagong",1.75],
-["SILK","Sungai Balak",1.66],["SILK","Bukit Kajang",1.66],["SILK","Sungai Long",1.66],["SILK","Sungai Ramal",1.66],
+["SILK","Sungai Balak",1.80],["SILK","Bukit Kajang",1.80],["SILK","Sungai Long",1.80],["SILK","Sungai Ramal",1.80],
 ["DASH","RRIM / Kwasa Damansara",2.30],
 ["LATAR","Ijok",2.50],["LATAR","Kuang Barat",2.50],["LATAR","Kuang Timur",2.50],["LATAR","Taman Rimba Templer",2.50],["LATAR","Kundang Barat",1.30],["LATAR","Kundang Timur",1.30],["LATAR","Eco Grandeur",1.15],
 ["BESRAYA","Mines Utara",1.85],["BESRAYA","Mines Selatan",1.85],["BESRAYA","Loke Yew",1.85]
@@ -129,15 +130,27 @@ function renderTolls(corridors=null){
  if(corridors!==null) suggestedCorridors=corridors;
  const q=tollSearchText.trim().toLowerCase();
  const visible=tollData.map((t,i)=>({t,i})).filter(x=>(activeTollFilter==='ALL'||x.t[0]===activeTollFilter) && (!suggestedCorridors||suggestedCorridors.includes(x.t[0])) && (!q||x.t[0].toLowerCase().includes(q)||x.t[1].toLowerCase().includes(q)));
- $('tolls').innerHTML=visible.map(({t,i})=>`<div class="tollrow"><div><strong>${t[0]}</strong><small>${t[1]} · RM${t[2].toFixed(2)} / pass</small></div><input type="checkbox" aria-label="Select ${t[0]} ${t[1]}" data-i="${i}" class="tick" ><input type="number" min="0" step="1" value="1" data-q="${i}" aria-label="Number of ${t[1]} passes"></div>`).join('');
+ $('tolls').innerHTML=visible.map(({t,i})=>`<div class="tollrow"><div><strong>${t[0]}</strong><small>${t[1]} · RM${t[2].toFixed(2)} / pass</small></div><input type="checkbox" aria-label="Select ${t[0]} ${t[1]}" data-i="${i}" class="tick"><input type="number" min="0" step="1" value="0" data-q="${i}" aria-label="Number of ${t[1]} passes"></div>`).join('');
  $('tolls').querySelectorAll('input').forEach(x=>x.addEventListener('input',calc));
  if(!visible.length)$('tollHint').textContent='No toll plazas match this filter. Try another highway or search term.';
- else $('tollHint').textContent='Showing '+visible.length+' toll plaza options. Select only plazas confirmed on your route.';
+ else $('tollHint').textContent='Showing '+visible.length+' toll plaza options. Selected pass counts are shown; verify against your navigation route.';
  calc();
 }
 function calc(){let known=0;$('tolls').querySelectorAll('.tick:checked').forEach(x=>{let i=+x.dataset.i;let q=+$('tolls').querySelector(`[data-q="${i}"]`).value||0;known+=tollData[i][2]*q});let manual=Math.max(0,+$('manual').value||0),buffer=Math.max(0,+$('buffer').value||0)/100;let total=(known+manual)*(1+buffer);$('knownTotal').textContent='RM'+known.toFixed(2);$('manualTotal').textContent='RM'+manual.toFixed(2);$('grandTotal').textContent='RM'+total.toFixed(2);return {known,manual,total}}
-function routePoints(){let p=[$('home').value.trim()];if($('helper').checked)p.push($('helperAddr').value.trim());p.push($('hub').value.trim(),...stops());if($('helper').checked)p.push($('helperAddr').value.trim());p.push($('home').value.trim());return p.filter(Boolean)}
-function mapsUrl(avoidTolls=false){let p=routePoints();let origin=encodeURIComponent(p[0]),dest=encodeURIComponent(p[p.length-1]),way=p.slice(1,-1).map(encodeURIComponent).join('%7C');return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}&waypoints=${way}&travelmode=driving${avoidTolls?'&avoid=tolls':''}`}
+function routePoints(){
+ const home=$('home').value.trim(), helperOn=$('helper').checked, helper=$('helperAddr').value.trim(), feeder=$('preHub').value.trim(), hub=$('hub').value.trim(), deliveries=stops();
+ const p=[home];
+ if(helperOn&&helper)p.push(helper);
+ if(feeder)p.push(feeder);
+ if(hub)p.push(hub);
+ p.push(...deliveries);
+ if(hub)p.push(hub); // return to Konica after the final delivery
+ if(helperOn&&helper)p.push(helper);
+ p.push(home);
+ return p.filter(Boolean);
+}
+function mapsUrl(avoidTolls=false){const p=routePoints();const origin=encodeURIComponent(p[0]||'Subang Bestari, Shah Alam, Selangor, Malaysia'),dest=encodeURIComponent(p[p.length-1]||origin),way=p.slice(1,-1).map(encodeURIComponent).join('%7C');return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}${way?'&waypoints='+way:''}&travelmode=driving${avoidTolls?'&avoid=tolls':''}`}
+
 $('add').onclick=()=>addStop();$('tolls').addEventListener('input',calc);$('manual').addEventListener('input',calc);$('buffer').addEventListener('input',calc);
 $('maps').onclick=()=>window.open(mapsUrl(false),'_blank','noopener');$('mapsNoTolls').onclick=()=>window.open(mapsUrl(true),'_blank','noopener');
 $('waze').onclick=()=>{let p=routePoints();window.open('https://www.waze.com/ul?ll=&navigate=yes&q='+encodeURIComponent(p[0]+' to '+p[1]),'_blank','noopener')};
@@ -145,35 +158,52 @@ $('copy').onclick=async()=>{let c=calc(),km=+$('km').value||0;let txt=`Estimated
 $('copyRoute').onclick=async()=>{let txt=routePoints().map((p,i)=>`${i+1}. ${p}`).join('\n');try{await navigator.clipboard.writeText(txt);$('status').textContent='Stop sequence copied.'}catch(e){$('status').textContent=txt}};
 
 
+function resetAllTolls(){
+ suggestedCorridors=null; activeTollFilter='ALL'; tollSearchText=''; $('tollSearch').value='';
+ document.querySelectorAll('.toll-filter').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter==='ALL')));
+ renderTolls();
+ $('tolls').querySelectorAll('.tick').forEach(cb=>{cb.checked=false;});
+ $('tolls').querySelectorAll('input[data-q]').forEach(q=>{q.value='0';});
+ calc();
+}
+function detectZoneProfile(){
+ const text=stops().join(' ').toLowerCase();
+ const digits=stops().join(' ').match(/\b\d{5}\b/g)||[];
+ const has=keys=>keys.some(k=>text.includes(k));
+ const postal=digits.map(Number);
+ const bangi=postal.some(n=>[43000,43200,43300].includes(n))||has(['bangi','kajang','balakong']);
+ const kepong=postal.some(n=>n===52100||n===47000)||has(['kepong','bandar menjalara','sungai buloh']);
+ const puchong=postal.some(n=>n>=47100&&n<=47190)||has(['puchong','seri kembangan']);
+ const central=postal.some(n=>(n>=40000&&n<=40470)||(n>=46000&&n<=47650))||has(['shah alam','subang','petaling jaya']);
+ // More specific outer-zone profiles take precedence over the broad central postcode band.
+ if(bangi){const balakong=postal.includes(43300)||text.includes('balakong');const ldp=balakong?'Puchong Selatan':'Petaling Jaya Selatan';const silk=balakong?'Sungai Balak':'Sungai Ramal';return {id:'bangi',name:'Bangi / Kajang / Balakong',plazas:[['LDP',ldp,2],['SILK',silk,2]],total:7.80,note:`LDP ${ldp} ×2 + SILK ${silk} ×2`};}
+ if(puchong)return {id:'puchong',name:'Puchong / Seri Kembangan',plazas:[['LDP','Puchong Selatan',2]],total:4.20,note:'LDP Puchong Selatan ×2'};
+ if(kepong)return {id:'kepong',name:'Kepong / Bandar Menjalara / Sungai Buloh',plazas:[['LDP','Penchala',2]],total:4.20,note:'LDP Penchala ×2'};
+ if(central)return {id:'central',name:'Shah Alam / Subang / Petaling Jaya',plazas:[],total:0,note:'No plazas selected; use toll-free Federal Highway / Persiaran Surian where suitable'};
+ return null;
+}
 function suggestCorridors(){
- const text=routePoints().join(' ').toLowerCase();
- const rules=[
-  {code:'GCE',name:'GCE (Guthrie Corridor Expressway)',keys:['shah alam','subang bestari','sungai buloh','elmina','bukit jelutong','kuang']},
-  {code:'DASH',name:'DASH',keys:['kota damansara','damansara','kwasa','rrim','penchala']},
-  {code:'LDP',name:'LDP',keys:['petaling jaya','pj','sunway','puchong','kelana jaya','damansara']},
-  {code:'SPRINT',name:'SPRINT',keys:['damansara','bangsar','pantai','bukit kiara','kuala lumpur']},
-  {code:'KESAS',name:'KESAS',keys:['shah alam','kemuning','klang','puchong','sunway','bukit rimau']},
-  {code:'LATAR',name:'LATAR',keys:['ijok','kuang','kuala selangor','kundang','rawang','templ er'.replace(' ','')]},
-  {code:'SILK',name:'SILK',keys:['kajang','bangi','cheras','sungai balak','sungai long']},
-  {code:'BESRAYA',name:'BESRAYA',keys:['serdang','mines','sungai besi','loke yew','kajang','bangi']}
- ];
- const found=rules.filter(r=>r.keys.some(k=>text.includes(k)));
- const out=$('suggestionResult');
- if(!found.length){
-  out.textContent='No corridor could be suggested from the entered areas. Check the route in Google Maps and select toll plazas manually.';
-  renderTolls([]);
-  return;
- }
- out.innerHTML='<strong>Possible corridors to check:</strong><ul>'+found.map(r=>'<li>'+r.name+'</li>').join('')+'</ul><span>Section 3 is narrowed to these corridors. No toll plazas are selected automatically; tick only those confirmed on your route.</span>';
- renderTolls(found.map(r=>r.code));
+ // Critical safety reset: never retain selections or quantities from a previous estimate.
+ resetAllTolls();
+ const profile=detectZoneProfile(),out=$('suggestionResult');
+ if(!profile){out.textContent='No supported zone matched the delivery stops. All plazas remain unchecked with 0 passes. Check the postcode/address or select plazas manually after reviewing Waze/Google Maps.';return;}
+ const allPlazas=tollData.map((t,i)=>({t,i}));
+ profile.plazas.forEach(([highway,plaza,passes])=>{
+   const match=allPlazas.find(x=>x.t[0]===highway&&x.t[1]===plaza);
+   if(!match)return;
+   const cb=$('tolls').querySelector(`.tick[data-i="${match.i}"]`);
+   const qty=$('tolls').querySelector(`[data-q="${match.i}"]`);
+   if(cb&&qty){cb.checked=true;qty.value=String(passes);}
+ });
+ calc();
+ out.innerHTML=`<strong>Detected zone: ${profile.name}</strong><br>${profile.note}<br>Profile toll total: RM${profile.total.toFixed(2)} before contingency. Only the listed plazas were selected.`;
 }
 $('suggestTolls').onclick=suggestCorridors;
 $('tollSearch').addEventListener('input',e=>{tollSearchText=e.target.value;if(tollSearchText.trim())suggestedCorridors=null;renderTolls();});
 $('tollSearch').addEventListener('search',e=>{tollSearchText=e.target.value;if(tollSearchText.trim())suggestedCorridors=null;renderTolls();});
 document.querySelectorAll('.toll-filter').forEach(btn=>btn.addEventListener('click',()=>{
- activeTollFilter=btn.dataset.filter;
- suggestedCorridors=null;
- document.querySelectorAll('.toll-filter').forEach(b=>{b.setAttribute('aria-pressed',String(b===btn));});
+ activeTollFilter=btn.dataset.filter;suggestedCorridors=null;
+ document.querySelectorAll('.toll-filter').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
  renderTolls();
 }));
 let deferredInstall=null;

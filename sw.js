@@ -1,4 +1,4 @@
-const CACHE='smart-route-optimizer-v8';
+const CACHE='smart-route-optimizer-v9';
 const BASE='/smart-route-optimizer/';
 const FILES=[
   BASE,
