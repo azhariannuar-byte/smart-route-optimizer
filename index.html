@@ -119,40 +119,6 @@ $('copy').onclick=async()=>{let c=calc(),km=+$('km').value||0;let txt=`Estimated
 $('copyRoute').onclick=async()=>{let txt=routePoints().map((p,i)=>`${i+1}. ${p}`).join('\n');try{await navigator.clipboard.writeText(txt);$('status').textContent='Stop sequence copied.'}catch(e){$('status').textContent=txt}};
 
 
-function money(v){return 'RM'+v.toFixed(2)}
-function compareRoutes(){
- const fuelPrice=Math.max(0,Number($('fuelPrice').value)||0);
- const efficiency=Math.max(0,Number($('fuelEfficiency').value)||0);
- const maintenanceRate=Math.max(0,Number($('maintenanceRate').value)||0);
- const payoutText=$('routePayout').value.trim();
- const payout=payoutText===''?null:Math.max(0,Number(payoutText)||0);
- const routes=[
-  {name:'A · Suggested / fastest',km:Number($('aKm').value),mins:Number($('aMin').value),tollText:$('aToll').value},
-  {name:'B · Alternative',km:Number($('bKm').value),mins:Number($('bMin').value),tollText:$('bToll').value},
-  {name:'C · Avoid tolls / other',km:Number($('cKm').value),mins:Number($('cMin').value),tollText:$('cToll').value}
- ];
- const valid=routes.filter(r=>Number.isFinite(r.km)&&r.km>0&&Number.isFinite(r.mins)&&r.mins>=0&&r.tollText.trim()!==''&&Number.isFinite(Number(r.tollText))&&Number(r.tollText)>=0);
- if(!valid.length){
-  $('comparisonResult').innerHTML='<div class="warn">Enter distance, time and toll amount for at least one route. Use 0 for toll only when Google Maps confirms the route has no tolls.</div>';
-  return;
- }
- const results=valid.map(r=>{
-  const toll=Number(r.tollText);
-  const fuel=efficiency>0?(r.km/efficiency)*fuelPrice:NaN;
-  const maintenance=r.km*maintenanceRate;
-  const cost=fuel+toll+maintenance;
-  return {...r,toll,fuel,maintenance,cost,net:payout===null?null:payout-cost};
- }).sort((a,b)=>a.cost-b.cost);
- const fastest=[...results].sort((a,b)=>a.mins-b.mins)[0];
- const cheapest=results[0];
- const bestNet=payout===null?null:[...results].sort((a,b)=>b.net-a.net)[0];
- const fmtTime=m=>`${Math.floor(m/60)}h ${Math.round(m%60)}m`;
- let rows=results.map((r,i)=>`<tr><td><strong>${r.name}</strong>${r===cheapest?'<small style="display:block;color:#147653">Lowest operating cost</small>':''}${r===fastest?'<small style="display:block;color:#147653">Fastest entered</small>':''}${r===bestNet?'<small style="display:block;color:#147653">Highest estimated net</small>':''}</td><td>${r.km.toFixed(1)} km<br>${fmtTime(r.mins)}</td><td>${money(r.toll)}</td><td>${money(r.fuel)}</td><td>${money(r.maintenance)}</td><td><strong>${money(r.cost)}</strong>${r.net===null?'':`<br><small>Net ${money(r.net)}</small>`}</td></tr>`).join('');
- $('comparisonResult').innerHTML=`<div class="metric"><small>${payout===null?'Lowest estimated operating cost':'Highest estimated net among entered routes'}</small><strong>${bestNet?bestNet.name:cheapest.name}</strong><div class="sub">Operating cost ${money(bestNet?bestNet.cost:cheapest.cost)}${bestNet?` · Estimated net ${money(bestNet.net)}`:''}</div></div><div style="overflow-x:auto;margin-top:12px"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>${['Route','Distance / time','Toll','Fuel','Maintenance','Total cost / net'].map(x=>`<th style="text-align:left;padding:8px;border-bottom:1px solid var(--line)">${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
-}
-$('compareRoutes').onclick=compareRoutes;
-['routePayout','fuelPrice','fuelEfficiency','maintenanceRate','aKm','aMin','aToll','bKm','bMin','bToll','cKm','cMin','cToll'].forEach(id=>$(id).addEventListener('input',()=>{if($('comparisonResult').innerHTML.trim())compareRoutes()}));
-
 function suggestCorridors(){
  const text=routePoints().join(' ').toLowerCase();
  const rules=[
