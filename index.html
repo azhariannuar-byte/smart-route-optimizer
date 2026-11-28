@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b4d3b"><link rel="manifest" href="manifest.webmanifest">
+<title>Smart Route & Toll Optimizer</title>
+<style>
+:root{--green:#0b4d3b;--green2:#147653;--pale:#eaf4ef;--gold:#f6bd45;--ink:#19372d;--muted:#68766f;--line:#dce5df}
+*{box-sizing:border-box}body{margin:0;background:#f2f7f3;color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(135deg,var(--green),var(--green2));color:white;padding:26px 20px 24px;border-radius:0 0 28px 28px}
+header h1{font-size:23px;margin:0 0 5px}header p{margin:0;color:#d9eee4;font-size:14px}
+main{max-width:760px;margin:auto;padding:16px 14px 40px}.card{background:white;border:1px solid var(--line);border-radius:22px;padding:18px;margin:14px 0;box-shadow:0 3px 14px #1232}
+h2{font-size:19px;margin:0 0 12px}.sub{color:var(--muted);font-size:13px;line-height:1.5}
+label{display:block;font-weight:650;font-size:14px;margin:12px 0 6px}
+input,select{width:100%;padding:13px;border:1px solid #cbd8d0;border-radius:12px;background:white;color:var(--ink);font:inherit}
+button,.btn{border:0;border-radius:13px;padding:13px 15px;background:var(--green);color:white;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button.gold{background:var(--gold);color:#4c3710}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.stop{display:grid;grid-template-columns:1fr auto;gap:8px;margin:9px 0}.stop button{background:#fae9e8;color:#9c3838;padding:8px 13px}
+.tog{display:flex;align-items:center;gap:9px;margin:10px 0}.tog input{width:auto;transform:scale(1.2)}
+.metric{background:var(--pale);border-radius:15px;padding:14px}.metric small{display:block;color:var(--muted)}.metric strong{font-size:24px}
+.tollrow{display:grid;grid-template-columns:1fr 78px 88px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.tollrow:last-child{border:0}.tollrow input{padding:9px;text-align:center}.tollrow small{display:block;color:var(--muted);font-size:12px}
+.warn{background:#fff5dc;border:1px solid #f0d88d;color:#70561d;border-radius:14px;padding:12px;font-size:13px;line-height:1.5}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.actions button{width:100%}
+#status{margin-top:9px;color:var(--green);font-size:13px}
+@media(max-width:420px){.tollrow{grid-template-columns:1fr 62px 76px}.tollrow input{font-size:14px;padding:8px}.actions{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><h1>Smart Route & Toll Optimizer</h1><p>Plan the loop, budget tolls, then navigate.</p></header>
+<main>
+<section class="card">
+<h2>1. Build your delivery loop</h2>
+<p class="sub">The fixed route points are starting suggestions. You can edit them. Add delivery areas in the order you want to visit them; this version does not claim to calculate the geographically optimal order.</p>
+<label for="home">Home base / start and finish</label><input id="home" value="Subang Bestari, Shah Alam, Selangor, Malaysia">
+<div class="tog"><input type="checkbox" id="helper" checked><label for="helper" style="margin:0">Include helper pickup and drop-off at Gugusan Melur</label></div>
+<label for="helperAddr">Helper location</label><input id="helperAddr" value="Gugusan Melur D, Kota Damansara, Selangor, Malaysia">
+<label for="hub">Main collection hub</label><input id="hub" value="Konica Minolta Business Solutions (M) Sdn Bhd, Section 13, Shah Alam, Selangor, Malaysia">
+<label>Delivery stops (company name, address or postcode)</label>
+<div id="stops"></div>
+<button class="secondary" id="add">+ Add delivery stop</button>
+<div class="actions" style="margin-top:14px">
+<button id="maps">Open full loop in Google Maps</button><button class="secondary" id="waze">Open first leg in Waze</button>
+</div>
+<p class="sub">Google Maps/Waze may adjust the route or stop order. Check the route before driving. For long routes, Maps may require splitting stops across multiple routes.</p>
+</section>
+
+<section class="card">
+<h2>2. Selangor toll budget · Class 1 car</h2>
+<p class="sub">Select each plaza pass you expect to use and set its quantity. The figures below are reference rates, not a route-specific toll quote. Repeated passes should be counted separately.</p>
+<div id="tolls"></div>
+<div class="row" style="margin-top:12px"><div class="metric"><small>Selected plaza tolls</small><strong id="knownTotal">RM0.00</strong></div><div class="metric"><small>Manual / closed-system allowance</small><strong id="manualTotal">RM0.00</strong></div></div>
+<label for="manual">Additional estimated tolls (e.g. PLUS/NKVE entry–exit journey)</label><input id="manual" type="number" min="0" step="0.01" value="0">
+<label for="buffer">Toll contingency (%)</label><input id="buffer" type="number" min="0" max="100" step="1" value="10">
+<div class="metric" style="margin-top:12px"><small>Recommended toll budget</small><strong id="grandTotal">RM0.00</strong></div>
+<div class="warn" style="margin-top:12px">Do not count a closed-system journey as one fixed plaza pass. Enter its estimated entry-to-exit fare in the manual allowance. Verify actual charges against the selected route or toll operator before travel.</div>
+</section>
+
+<section class="card">
+<h2>3. Copy to Delivery Profit Tracker</h2>
+<p class="sub">Enter Google Maps' total distance after checking the route. The app adds your estimated toll budget to the copied text.</p>
+<label for="km">Google Maps total distance (km)</label><input id="km" type="number" min="0" step="0.1" placeholder="e.g. 132">
+<div class="actions"><button id="copy">Copy distance + toll</button><button class="secondary" id="copyRoute">Copy stop sequence</button></div>
+<div id="status" aria-live="polite"></div>
+</section>
+<section class="card">
+<h2>Rate references</h2>
+<p class="sub">Built-in reference values are Class 1 car rates from the source list checked for this prototype. Where the source's plaza rate date is older, treat it as a planning reference and verify before use.</p>
+<ul class="sub">
+<li>LDP: Penchala, Petaling Jaya Selatan, Puchong Barat, Puchong Selatan — RM2.10 each.</li>
+<li>SPRINT: Damansara RM2.00; Pantai RM2.50; Bukit Kiara RM3.00.</li>
+<li>KESAS: listed plazas RM2.00 each.</li>
+<li>Guthrie/GCE: listed plazas RM1.75 each.</li>
+<li>SILK: listed plazas RM1.66 each.</li>
+<li>DASH: RRIM/Kwasa Damansara RM2.30.</li>
+<li>LATAR: Ijok/Kuang/Taman Rimba Templer RM2.50; Kundang Barat/Timur RM1.30; Eco Grandeur RM1.15.</li>
+<li>BESRAYA: Mines North/South and Loke Yew RM1.85 each.</li>
+</ul>
+<p class="sub">Reference list: <a href="https://lapan-nav.com/ms/toll-fares" target="_blank" rel="noopener">LAPAN Nav toll table</a>; <a href="https://www.prolintas.com.my/dash/" target="_blank" rel="noopener">PROLINTAS DASH</a>; <a href="https://www.latar.com.my/kutipan-tol-di-plaza-tol-eco-grandeur-lebuhraya-latar-berkuat-kuasa-mulai-7-ogos-2026" target="_blank" rel="noopener">LATAR official notice</a>.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const tollData=[
+["LDP","Penchala",2.10],["LDP","Petaling Jaya Selatan",2.10],["LDP","Puchong Barat",2.10],["LDP","Puchong Selatan",2.10],
+["SPRINT","Damansara",2.00],["SPRINT","Pantai",2.50],["SPRINT","Bukit Kiara",3.00],
+["KESAS","Awan Besar (East)",2.00],["KESAS","Awan Besar (West)",2.00],["KESAS","Kemuning",2.00],["KESAS","Sunway",2.00],
+["GCE","Bukit Jelutong",1.75],["GCE","Elmina",1.75],["GCE","Lagong",1.75],
+["SILK","Sungai Balak",1.66],["SILK","Bukit Kajang",1.66],["SILK","Sungai Long",1.66],["SILK","Sungai Ramal",1.66],
+["DASH","RRIM / Kwasa Damansara",2.30],
+["LATAR","Ijok",2.50],["LATAR","Kuang Barat",2.50],["LATAR","Kuang Timur",2.50],["LATAR","Taman Rimba Templer",2.50],["LATAR","Kundang Barat",1.30],["LATAR","Kundang Timur",1.30],["LATAR","Eco Grandeur",1.15],
+["BESRAYA","Mines Utara",1.85],["BESRAYA","Mines Selatan",1.85],["BESRAYA","Loke Yew",1.85]
+];
+let stopCount=0;
+function addStop(value=""){stopCount++;const wrap=document.createElement('div');wrap.className='stop';wrap.innerHTML=`<input aria-label="Delivery stop ${stopCount}" placeholder="Company / address / postcode" value="${value.replace(/"/g,'&quot;')}"><button type="button" aria-label="Remove stop">×</button>`;wrap.querySelector('button').onclick=()=>{wrap.remove()};$('stops').append(wrap)}
+function stops(){return [...$('stops').querySelectorAll('input')].map(x=>x.value.trim()).filter(Boolean)}
+addStop();addStop();
+function renderTolls(){ $('tolls').innerHTML=tollData.map((t,i)=>`<div class="tollrow"><div><strong>${t[0]}</strong><small>${t[1]} · RM${t[2].toFixed(2)} / pass</small></div><input type="checkbox" aria-label="Select ${t[0]} ${t[1]}" data-i="${i}" class="tick"><input type="number" min="0" step="1" value="1" data-q="${i}" aria-label="Number of ${t[1]} passes"></div>`).join('');$('tolls').querySelectorAll('input').forEach(x=>x.addEventListener('input',calc))}
+function calc(){let known=0;$('tolls').querySelectorAll('.tick:checked').forEach(x=>{let i=+x.dataset.i;let q=+$('tolls').querySelector(`[data-q="${i}"]`).value||0;known+=tollData[i][2]*q});let manual=Math.max(0,+$('manual').value||0),buffer=Math.max(0,+$('buffer').value||0)/100;let total=(known+manual)*(1+buffer);$('knownTotal').textContent='RM'+known.toFixed(2);$('manualTotal').textContent='RM'+manual.toFixed(2);$('grandTotal').textContent='RM'+total.toFixed(2);return {known,manual,total}}
+function routePoints(){let p=[$('home').value.trim()];if($('helper').checked)p.push($('helperAddr').value.trim());p.push($('hub').value.trim(),...stops());if($('helper').checked)p.push($('helperAddr').value.trim());p.push($('home').value.trim());return p.filter(Boolean)}
+function mapsUrl(){let p=routePoints();let origin=encodeURIComponent(p[0]),dest=encodeURIComponent(p[p.length-1]),way=p.slice(1,-1).map(encodeURIComponent).join('%7C');return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}&waypoints=${way}&travelmode=driving`}
+$('add').onclick=()=>addStop();$('tolls').addEventListener('input',calc);$('manual').addEventListener('input',calc);$('buffer').addEventListener('input',calc);
+$('maps').onclick=()=>window.open(mapsUrl(),'_blank','noopener');
+$('waze').onclick=()=>{let p=routePoints();window.open('https://www.waze.com/ul?ll=&navigate=yes&q='+encodeURIComponent(p[0]+' to '+p[1]),'_blank','noopener')};
+$('copy').onclick=async()=>{let c=calc(),km=+$('km').value||0;let txt=`Estimated route distance: ${km.toFixed(1)} km\nEstimated toll budget (incl. ${$('buffer').value}% buffer): RM${c.total.toFixed(2)}`;try{await navigator.clipboard.writeText(txt);$('status').textContent='Copied. Paste the distance and toll into Delivery Profit Tracker.'}catch(e){$('status').textContent=txt}};
+$('copyRoute').onclick=async()=>{let txt=routePoints().map((p,i)=>`${i+1}. ${p}`).join('\n');try{await navigator.clipboard.writeText(txt);$('status').textContent='Stop sequence copied.'}catch(e){$('status').textContent=txt}};
+renderTolls();calc();
+</script></body></html>
