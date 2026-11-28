@@ -50,7 +50,7 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 
 <section class="card">
 <h2>2. Toll corridor suggestions</h2>
-<p class="sub">Check the delivery addresses for likely Selangor highways. When a corridor is suggested, its listed plazas appear in Section 3 and are pre-selected as candidates. Review the list and untick any plaza your Google Maps route does not use.</p>
+<p class="sub">Check the delivery addresses for likely Selangor highways. A suggestion narrows the plaza list to corridors worth checking; it does not select any toll. Confirm each plaza against Google Maps or Waze.</p>
 <button id="suggestTolls" class="secondary">Suggest likely toll corridors</button>
 <div id="suggestionResult" class="sub" style="margin-top:10px" aria-live="polite">No suggestions yet.</div>
 </section>
@@ -121,12 +121,14 @@ const tollData=[
 ["LATAR","Ijok",2.50],["LATAR","Kuang Barat",2.50],["LATAR","Kuang Timur",2.50],["LATAR","Taman Rimba Templer",2.50],["LATAR","Kundang Barat",1.30],["LATAR","Kundang Timur",1.30],["LATAR","Eco Grandeur",1.15],
 ["BESRAYA","Mines Utara",1.85],["BESRAYA","Mines Selatan",1.85],["BESRAYA","Loke Yew",1.85]
 ];
-let stopCount=0, activeTollFilter='ALL';
+let stopCount=0, activeTollFilter='ALL', suggestedCorridors=null, tollSearchText='';
 function addStop(value=""){stopCount++;const wrap=document.createElement('div');wrap.className='stop';wrap.innerHTML=`<input aria-label="Delivery stop ${stopCount}" placeholder="Company / address / postcode" value="${value.replace(/"/g,'&quot;')}"><button type="button" aria-label="Remove stop">×</button>`;wrap.querySelector('button').onclick=()=>{wrap.remove()};$('stops').append(wrap)}
 function stops(){return [...$('stops').querySelectorAll('input')].map(x=>x.value.trim()).filter(Boolean)}
 addStop();addStop();
 function renderTolls(corridors=null){
- const visible=tollData.map((t,i)=>({t,i})).filter(x=>(activeTollFilter==='ALL'||x.t[0]===activeTollFilter) && (!corridors||corridors.includes(x.t[0])));
+ if(corridors!==null) suggestedCorridors=corridors;
+ const q=tollSearchText.trim().toLowerCase();
+ const visible=tollData.map((t,i)=>({t,i})).filter(x=>(activeTollFilter==='ALL'||x.t[0]===activeTollFilter) && (!suggestedCorridors||suggestedCorridors.includes(x.t[0])) && (!q||x.t[0].toLowerCase().includes(q)||x.t[1].toLowerCase().includes(q)));
  $('tolls').innerHTML=visible.map(({t,i})=>`<div class="tollrow"><div><strong>${t[0]}</strong><small>${t[1]} · RM${t[2].toFixed(2)} / pass</small></div><input type="checkbox" aria-label="Select ${t[0]} ${t[1]}" data-i="${i}" class="tick" ><input type="number" min="0" step="1" value="1" data-q="${i}" aria-label="Number of ${t[1]} passes"></div>`).join('');
  $('tolls').querySelectorAll('input').forEach(x=>x.addEventListener('input',calc));
  if(!visible.length)$('tollHint').textContent='No toll plazas match this filter. Try another highway or search term.';
@@ -162,10 +164,18 @@ function suggestCorridors(){
   renderTolls([]);
   return;
  }
- out.innerHTML='<strong>Possible corridors to check:</strong><ul>'+found.map(r=>'<li>'+r.name+'</li>').join('')+'</ul><span>Section 3 now shows and pre-selects the reference plazas for these corridors. This is an area-based shortlist, not confirmation that your route passes every listed plaza. Untick any that do not apply.</span>';
+ out.innerHTML='<strong>Possible corridors to check:</strong><ul>'+found.map(r=>'<li>'+r.name+'</li>').join('')+'</ul><span>Section 3 is narrowed to these corridors. No toll plazas are selected automatically; tick only those confirmed on your route.</span>';
  renderTolls(found.map(r=>r.code));
 }
 $('suggestTolls').onclick=suggestCorridors;
+$('tollSearch').addEventListener('input',e=>{tollSearchText=e.target.value;if(tollSearchText.trim())suggestedCorridors=null;renderTolls();});
+$('tollSearch').addEventListener('search',e=>{tollSearchText=e.target.value;if(tollSearchText.trim())suggestedCorridors=null;renderTolls();});
+document.querySelectorAll('.toll-filter').forEach(btn=>btn.addEventListener('click',()=>{
+ activeTollFilter=btn.dataset.filter;
+ suggestedCorridors=null;
+ document.querySelectorAll('.toll-filter').forEach(b=>{b.setAttribute('aria-pressed',String(b===btn));});
+ renderTolls();
+}));
 let deferredInstall=null;
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 if (isStandalone) {
