@@ -1,5 +1,2 @@
-Smart Route & Toll Optimizer v6
-
-Fix: removed an obsolete route-comparison JavaScript block left behind after the comparison panel was removed in v5. That block attempted to attach an event handler to a missing element and stopped the rest of the app script from running, including the toll corridor suggestion button.
-
-Replace index.html and sw.js; keep/replace manifest.json and the three PNG icons in repository root. The v5 corridor filtering and auto-selected candidate plazas are retained.
+Smart Route Optimizer v7. Replace index.html and sw.js; keep manifest and icons. Includes date-based estimate/actual records shared through same-origin localStorage key smartRouteOptimizerRecordsV1, toll search/filter, no auto-selected tolls. Same-device/browser storage only.
+Route actuals are visible to Profit Tracker only when both apps are opened on the same device/browser and same GitHub Pages origin (github.io).

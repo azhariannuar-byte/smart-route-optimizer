@@ -28,6 +28,11 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 <header><h1>Smart Route & Toll Optimizer</h1><p>Plan the loop, budget tolls, then navigate.</p><button id="installApp" class="gold" hidden style="margin-top:14px">Install app</button><p id="installNote" class="sub" style="color:#e3f4ec;margin-top:8px">You can add this app to your home screen from Chrome.</p></header>
 <main>
 <section class="card">
+<h2>Delivery date</h2>
+<label for="routeDate">Planned delivery date</label><input id="routeDate" type="date">
+<p class="sub">Saved estimates and actual results are grouped by this date.</p>
+</section>
+<section class="card">
 <h2>1. Build your delivery loop</h2>
 <p class="sub">The fixed route points are starting suggestions. You can edit them. Add delivery areas in the order you want to visit them; this version does not claim to calculate the geographically optimal order.</p>
 <label for="home">Home base / start and finish</label><input id="home" value="Subang Bestari, Shah Alam, Selangor, Malaysia">
@@ -51,7 +56,16 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 </section>
 <section class="card">
 <h2>3. Selangor toll budget · Class 1 car</h2>
-<p class="sub">Suggested corridors from Section 2 appear here automatically. Candidate plazas are pre-selected to make budgeting faster; untick any plaza not used by your actual route. Set quantities for repeated passes. Rates are references, not a live toll quote.</p>
+<label for="tollSearch">Filter by highway or toll plaza</label><input id="tollSearch" type="search" placeholder="Type DASH, RRIM, LDP, Penchala...">
+<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">
+<button type="button" class="secondary toll-filter" data-filter="ALL">All</button>
+<button type="button" class="secondary toll-filter" data-filter="DASH">DASH</button>
+<button type="button" class="secondary toll-filter" data-filter="GCE">GCE</button>
+<button type="button" class="secondary toll-filter" data-filter="LDP">LDP</button>
+<button type="button" class="secondary toll-filter" data-filter="SPRINT">SPRINT</button>
+<button type="button" class="secondary toll-filter" data-filter="KESAS">KESAS</button>
+</div>
+<p class="sub">Use the filter to find the toll plaza shown by Waze or Google Maps. No plaza is pre-selected. Tick only tolls you expect to pass, then set repeated-pass quantities. Rates are references, not a live toll quote.</p>
 <div id="tollHint" class="sub" style="margin-bottom:8px">Run the corridor suggestion to populate likely toll plazas.</div>
 <div id="tolls"></div>
 <div class="row" style="margin-top:12px"><div class="metric"><small>Selected plaza tolls</small><strong id="knownTotal">RM0.00</strong></div><div class="metric"><small>Manual / closed-system allowance</small><strong id="manualTotal">RM0.00</strong></div></div>
@@ -62,9 +76,20 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 </section>
 
 <section class="card">
-<h2>4. Copy to Delivery Profit Tracker</h2>
+<h2>4. Save estimate and record actuals</h2>
+<label for="km">Estimated complete-loop distance (km)</label><input id="km" type="number" min="0" step="0.1" placeholder="Google Maps total including return home">
+<div class="actions"><button id="saveEstimate">Save route estimate</button><button class="secondary" id="saveActual">Save actual results</button></div>
+<div class="row" style="margin-top:10px">
+<div><label for="actualKm">Actual odometer distance (km)</label><input id="actualKm" type="number" min="0" step="0.1" placeholder="After returning home"></div>
+<div><label for="actualToll">Actual toll paid (RM)</label><input id="actualToll" type="number" min="0" step="0.01" placeholder="Total actual toll"></div>
+</div>
+<div id="recordStatus" class="sub" aria-live="polite"></div>
+<h3 style="font-size:15px;margin:14px 0 6px">Saved route records</h3><div id="savedRecords" class="sub">No saved routes yet.</div>
+</section>
+<section class="card">
+<h2>5. Copy to Delivery Profit Tracker</h2>
 <p class="sub">Enter Google Maps' total distance after checking the route. The app adds your estimated toll budget to the copied text.</p>
-<label for="km">Google Maps total distance (km)</label><input id="km" type="number" min="0" step="0.1" placeholder="e.g. 132">
+<p class="sub">Uses the estimated distance and toll budget entered above.</p>
 <div class="actions"><button id="copy">Copy distance + toll</button><button class="secondary" id="copyRoute">Copy stop sequence</button></div>
 <div id="status" aria-live="polite"></div>
 </section>
@@ -96,17 +121,16 @@ const tollData=[
 ["LATAR","Ijok",2.50],["LATAR","Kuang Barat",2.50],["LATAR","Kuang Timur",2.50],["LATAR","Taman Rimba Templer",2.50],["LATAR","Kundang Barat",1.30],["LATAR","Kundang Timur",1.30],["LATAR","Eco Grandeur",1.15],
 ["BESRAYA","Mines Utara",1.85],["BESRAYA","Mines Selatan",1.85],["BESRAYA","Loke Yew",1.85]
 ];
-let stopCount=0;
+let stopCount=0, activeTollFilter='ALL';
 function addStop(value=""){stopCount++;const wrap=document.createElement('div');wrap.className='stop';wrap.innerHTML=`<input aria-label="Delivery stop ${stopCount}" placeholder="Company / address / postcode" value="${value.replace(/"/g,'&quot;')}"><button type="button" aria-label="Remove stop">×</button>`;wrap.querySelector('button').onclick=()=>{wrap.remove()};$('stops').append(wrap)}
 function stops(){return [...$('stops').querySelectorAll('input')].map(x=>x.value.trim()).filter(Boolean)}
 addStop();addStop();
 function renderTolls(corridors=null){
- const visible=tollData.map((t,i)=>({t,i})).filter(x=>corridors===null||corridors.includes(x.t[0]));
- $('tolls').innerHTML=visible.map(({t,i})=>`<div class="tollrow"><div><strong>${t[0]}</strong><small>${t[1]} · RM${t[2].toFixed(2)} / pass</small></div><input type="checkbox" aria-label="Select ${t[0]} ${t[1]}" data-i="${i}" class="tick" ${corridors&&corridors.includes(t[0])?'checked':''}><input type="number" min="0" step="1" value="1" data-q="${i}" aria-label="Number of ${t[1]} passes"></div>`).join('');
+ const visible=tollData.map((t,i)=>({t,i})).filter(x=>(activeTollFilter==='ALL'||x.t[0]===activeTollFilter) && (!corridors||corridors.includes(x.t[0])));
+ $('tolls').innerHTML=visible.map(({t,i})=>`<div class="tollrow"><div><strong>${t[0]}</strong><small>${t[1]} · RM${t[2].toFixed(2)} / pass</small></div><input type="checkbox" aria-label="Select ${t[0]} ${t[1]}" data-i="${i}" class="tick" ><input type="number" min="0" step="1" value="1" data-q="${i}" aria-label="Number of ${t[1]} passes"></div>`).join('');
  $('tolls').querySelectorAll('input').forEach(x=>x.addEventListener('input',calc));
- if(corridors===null)$('tollHint').textContent='All reference plazas are shown. Run Section 2 to filter and pre-select likely corridor candidates.';
- else if(!visible.length)$('tollHint').textContent='No corridor matched the entered areas. No plazas have been selected; check the route manually.';
- else $('tollHint').textContent='Pre-selected candidates: '+[...new Set(visible.map(x=>x.t[0]))].join(', ')+'. Review and untick plazas not used by your route.';
+ if(!visible.length)$('tollHint').textContent='No toll plazas match this filter. Try another highway or search term.';
+ else $('tollHint').textContent='Showing '+visible.length+' toll plaza options. Select only plazas confirmed on your route.';
  calc();
 }
 function calc(){let known=0;$('tolls').querySelectorAll('.tick:checked').forEach(x=>{let i=+x.dataset.i;let q=+$('tolls').querySelector(`[data-q="${i}"]`).value||0;known+=tollData[i][2]*q});let manual=Math.max(0,+$('manual').value||0),buffer=Math.max(0,+$('buffer').value||0)/100;let total=(known+manual)*(1+buffer);$('knownTotal').textContent='RM'+known.toFixed(2);$('manualTotal').textContent='RM'+manual.toFixed(2);$('grandTotal').textContent='RM'+total.toFixed(2);return {known,manual,total}}
