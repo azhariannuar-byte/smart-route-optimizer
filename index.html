@@ -59,7 +59,7 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 <h2>3. Selangor toll budget · Class 1 car</h2>
 <p class="sub">Auto-estimate selects the corridor profile. The full plaza list is hidden unless you need to inspect or manually change a selection.</p>
 <details id="manualTollDetails" style="margin-top:10px">
-<summary style="cursor:pointer;font-weight:700;color:var(--green);padding:10px 0">Manual toll selection (optional) · Show / hide plaza list</summary>
+<summary style="cursor:pointer;font-weight:700;color:var(--green);padding:10px 0">Manual toll selection (optional) · Tap to show or hide</summary>
 <div style="padding-top:8px">
 <label for="tollSearch">Filter by highway or toll plaza</label><input id="tollSearch" type="search" placeholder="Type DASH, RRIM, LDP, Penchala...">
 <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">
@@ -144,6 +144,9 @@ function stopNavigationValue(stop){
 }
 function stops(){return stopRows().map(stopNavigationValue)}
 addStop();addStop();
+// Always start with the optional manual toll plaza list collapsed.
+$('manualTollDetails').open=false;
+
 function renderTolls(corridors=null){
  if(corridors!==null) suggestedCorridors=corridors;
  const q=tollSearchText.trim().toLowerCase();
