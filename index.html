@@ -57,6 +57,10 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 </section>
 <section class="card">
 <h2>3. Selangor toll budget · Class 1 car</h2>
+<p class="sub">Auto-estimate selects the corridor profile. The full plaza list is hidden unless you need to inspect or manually change a selection.</p>
+<details id="manualTollDetails" style="margin-top:10px">
+<summary style="cursor:pointer;font-weight:700;color:var(--green);padding:10px 0">Manual toll selection (optional) · Show / hide plaza list</summary>
+<div style="padding-top:8px">
 <label for="tollSearch">Filter by highway or toll plaza</label><input id="tollSearch" type="search" placeholder="Type DASH, RRIM, LDP, Penchala...">
 <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">
 <button type="button" class="secondary toll-filter" data-filter="ALL">All</button>
@@ -66,9 +70,10 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 <button type="button" class="secondary toll-filter" data-filter="SPRINT">SPRINT</button>
 <button type="button" class="secondary toll-filter" data-filter="KESAS">KESAS</button>
 </div>
-<p class="sub">Auto-estimate applies the zone profile below. You can still adjust selections after checking Waze or Google Maps. Rates are planning references, not a live toll quote.</p>
-<div id="tollHint" class="sub" style="margin-bottom:8px">Run the corridor suggestion to populate likely toll plazas.</div>
+<div id="tollHint" class="sub" style="margin:8px 0">Run the corridor suggestion to populate likely toll plazas.</div>
 <div id="tolls"></div>
+</div>
+</details>
 <div class="row" style="margin-top:12px"><div class="metric"><small>Selected plaza tolls</small><strong id="knownTotal">RM0.00</strong></div><div class="metric"><small>Manual / closed-system allowance</small><strong id="manualTotal">RM0.00</strong></div></div>
 <label for="manual">Additional estimated tolls (e.g. PLUS/NKVE entry–exit journey)</label><input id="manual" type="number" min="0" step="0.01" value="0">
 <label for="buffer">Toll contingency (%)</label><input id="buffer" type="number" min="0" max="100" step="1" value="10">
@@ -130,7 +135,13 @@ function addStop(address="",postcode=""){
  wrap.querySelector('.stop-remove').onclick=()=>wrap.remove();wrap.querySelector('.stop-postcode').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,5)});$('stops').append(wrap)
 }
 function stopRows(){return [...$('stops').querySelectorAll('.stop')].map(w=>({address:w.querySelector('.stop-address').value.trim(),postcode:w.querySelector('.stop-postcode').value.trim(),returnViaHub:w.querySelector('.two-way-return').checked})).filter(x=>x.address||x.postcode)}
-function stopNavigationValue(stop){if(!stop.address)return stop.postcode;if(!stop.postcode||/\b\d{5}\b/.test(stop.address))return stop.address;return `${stop.address}, ${stop.postcode}`}
+function stopNavigationValue(stop){
+ const address=(stop.address||'').trim();
+ const postcode=(stop.postcode||'').replace(/\D/g,'').slice(0,5);
+ if(!address)return postcode;
+ if(!postcode||new RegExp(`\\b${postcode}\\b`).test(address))return address;
+ return `${address}, ${postcode}, Selangor, Malaysia`;
+}
 function stops(){return stopRows().map(stopNavigationValue)}
 addStop();addStop();
 function renderTolls(corridors=null){
@@ -144,8 +155,15 @@ function renderTolls(corridors=null){
  calc();
 }
 function calc(){let known=0;$('tolls').querySelectorAll('.tick:checked').forEach(x=>{let i=+x.dataset.i;let q=+$('tolls').querySelector(`[data-q="${i}"]`).value||0;known+=tollData[i][2]*q});let manual=Math.max(0,+$('manual').value||0),buffer=Math.max(0,+$('buffer').value||0)/100;let total=(known+manual)*(1+buffer);$('knownTotal').textContent='RM'+known.toFixed(2);$('manualTotal').textContent='RM'+manual.toFixed(2);$('grandTotal').textContent='RM'+total.toFixed(2);return {known,manual,total}}
+function normalizeMapPlace(value){
+ const place=(value||'').trim();
+ if(!place)return '';
+ // Keep a supplied 5-digit postcode intact; add country context only when absent.
+ if(/\\b\\d{5}\\b/.test(place))return /Malaysia/i.test(place)?place:`${place}, Selangor, Malaysia`;
+ return `${place}, Selangor, Malaysia`;
+}
 function routePoints(){
- const home=$('home').value.trim(), helperOn=$('helper').checked, helper=$('helperAddr').value.trim(), feeder=$('preHub').value.trim(), hub=$('hub').value.trim(), rows=stopRows(), deliveries=rows.map(stopNavigationValue);
+ const home=$('home').value.trim(), helperOn=$('helper').checked, helper=$('helperAddr').value.trim(), feeder=normalizeMapPlace($('preHub').value), hub=normalizeMapPlace($('hub').value), rows=stopRows(), deliveries=rows.map(stopNavigationValue);
  const p=[home];
  if(helperOn&&helper)p.push(helper);
  if(feeder)p.push(feeder);
