@@ -21,7 +21,7 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 .tollrow{display:grid;grid-template-columns:1fr 78px 88px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.tollrow:last-child{border:0}.tollrow input{padding:9px;text-align:center}.tollrow small{display:block;color:var(--muted);font-size:12px}
 .warn{background:#fff5dc;border:1px solid #f0d88d;color:#70561d;border-radius:14px;padding:12px;font-size:13px;line-height:1.5}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.actions button{width:100%}
-#status{margin-top:9px;color:var(--green);font-size:13px}
+#status{margin-top:9px;color:var(--green);font-size:13px}#recordStatus{margin-top:12px;padding:10px;border-radius:10px;background:var(--pale);color:var(--green);font-size:14px;font-weight:650;min-height:0}#recordStatus:empty{display:none}
 @media(max-width:420px){.stop{grid-template-columns:minmax(0,1fr) 88px auto;gap:6px;padding:8px}.stop input{padding:10px 8px;font-size:13px}.tollrow{grid-template-columns:1fr 62px 76px}.tollrow input{font-size:14px;padding:8px}.actions{grid-template-columns:1fr}}
 </style></head>
 <body>
@@ -244,7 +244,12 @@ function getRouteRecords(){
   try{const parsed=JSON.parse(localStorage.getItem(ROUTE_RECORDS_KEY)||'[]');return Array.isArray(parsed)?parsed:[];}
   catch(e){return [];}
 }
-function setRouteRecords(records){localStorage.setItem(ROUTE_RECORDS_KEY,JSON.stringify(records));}
+function setRouteRecords(records){
+  const payload=JSON.stringify(records);
+  localStorage.setItem(ROUTE_RECORDS_KEY,payload);
+  const check=JSON.parse(localStorage.getItem(ROUTE_RECORDS_KEY)||'null');
+  if(!Array.isArray(check)||check.length!==records.length)throw new Error('Storage verification failed');
+}
 function routeRecordDate(){return $('routeDate').value||new Date().toISOString().slice(0,10);}
 function currentRouteRecord(){
   const km=Number($('km').value);
@@ -275,7 +280,7 @@ $('saveEstimate').addEventListener('click',()=>{
     setRouteRecords(records);$('routeDate').value=record.date;
     $('recordStatus').textContent=`Estimate saved for ${record.date}: ${record.estimatedKm.toFixed(1)} km and RM${record.estimatedToll.toFixed(2)} estimated toll budget.`;
     renderSavedRecords();
-  }catch(e){$('recordStatus').textContent='Could not save estimate in this browser. Check available site storage and try again.';}
+  }catch(e){$('recordStatus').textContent='Save failed: '+(e&&e.message?e.message:'browser storage unavailable')+'. Check Chrome site storage permissions.';}
 });
 $('saveActual').addEventListener('click',()=>{
   const actualKm=$('actualKm').value.trim(),actualToll=$('actualToll').value.trim();
