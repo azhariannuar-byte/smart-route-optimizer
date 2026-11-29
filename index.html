@@ -237,6 +237,61 @@ document.querySelectorAll('.toll-filter').forEach(btn=>btn.addEventListener('cli
  document.querySelectorAll('.toll-filter').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
  renderTolls();
 }));
+
+// Route estimate and actual-result history (local to this browser/device).
+const ROUTE_RECORDS_KEY='smartRouteOptimizerRecordsV1';
+function getRouteRecords(){
+  try{const parsed=JSON.parse(localStorage.getItem(ROUTE_RECORDS_KEY)||'[]');return Array.isArray(parsed)?parsed:[];}
+  catch(e){return [];}
+}
+function setRouteRecords(records){localStorage.setItem(ROUTE_RECORDS_KEY,JSON.stringify(records));}
+function routeRecordDate(){return $('routeDate').value||new Date().toISOString().slice(0,10);}
+function currentRouteRecord(){
+  const km=Number($('km').value);
+  const toll=Number($('grandTotal').textContent.replace(/[^0-9.]/g,''))||0;
+  return {date:routeRecordDate(),estimatedKm:km,estimatedToll:toll,savedAt:new Date().toISOString()};
+}
+function renderSavedRecords(){
+  const records=getRouteRecords().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const host=$('savedRecords');
+  if(!records.length){host.textContent='No saved routes yet.';return;}
+  host.innerHTML=records.map(r=>{
+    const actual=(r.actualKm!=null||r.actualToll!=null)
+      ? ` · Actual: ${r.actualKm==null?'—':Number(r.actualKm).toFixed(1)+' km'} / RM${r.actualToll==null?'—':Number(r.actualToll).toFixed(2)}`
+      : ' · Actuals not recorded';
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><strong>${r.date||'Undated'}</strong><br>Estimate: ${Number(r.estimatedKm||0).toFixed(1)} km · RM${Number(r.estimatedToll||0).toFixed(2)}${actual}</div>`;
+  }).join('');
+}
+$('saveEstimate').addEventListener('click',()=>{
+  const km=Number($('km').value);
+  if(!$('km').value.trim()||!Number.isFinite(km)||km<=0){
+    $('recordStatus').textContent='Enter a valid estimated complete-loop distance in km before saving.';
+    $('km').focus();return;
+  }
+  const record=currentRouteRecord(),records=getRouteRecords();
+  const existing=records.findIndex(r=>r.date===record.date&&!r.actualSavedAt);
+  if(existing>=0)records[existing]={...records[existing],...record};else records.push(record);
+  try{
+    setRouteRecords(records);$('routeDate').value=record.date;
+    $('recordStatus').textContent=`Estimate saved for ${record.date}: ${record.estimatedKm.toFixed(1)} km and RM${record.estimatedToll.toFixed(2)} estimated toll budget.`;
+    renderSavedRecords();
+  }catch(e){$('recordStatus').textContent='Could not save estimate in this browser. Check available site storage and try again.';}
+});
+$('saveActual').addEventListener('click',()=>{
+  const actualKm=$('actualKm').value.trim(),actualToll=$('actualToll').value.trim();
+  if(!actualKm&&!actualToll){$('recordStatus').textContent='Enter the actual odometer distance, actual toll paid, or both before saving.';return;}
+  if((actualKm&&(!Number.isFinite(Number(actualKm))||Number(actualKm)<=0))||
+     (actualToll&&(!Number.isFinite(Number(actualToll))||Number(actualToll)<0))){
+    $('recordStatus').textContent='Enter valid actual distance and toll amounts.';return;
+  }
+  const records=getRouteRecords(),date=routeRecordDate(),idx=records.findIndex(r=>r.date===date);
+  if(idx<0){$('recordStatus').textContent=`No estimate saved for ${date}. Save the route estimate first, then record actuals.`;return;}
+  records[idx]={...records[idx],actualKm:actualKm?Number(actualKm):null,actualToll:actualToll?Number(actualToll):null,actualSavedAt:new Date().toISOString()};
+  try{setRouteRecords(records);$('recordStatus').textContent=`Actual results saved for ${date}.`;renderSavedRecords();}
+  catch(e){$('recordStatus').textContent='Could not save actual results in this browser. Check available site storage and try again.';}
+});
+renderSavedRecords();
+
 let deferredInstall=null;
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 if (isStandalone) {
