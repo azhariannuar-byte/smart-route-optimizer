@@ -167,36 +167,59 @@ function resetAllTolls(){
  calc();
 }
 function detectZoneProfile(){
- const text=stops().join(' ').toLowerCase();
- const digits=stops().join(' ').match(/\b\d{5}\b/g)||[];
+ // Only these fields are corridor evidence. Home Base and Helper Location are deliberately excluded.
+ const evidence=[$('preHub').value.trim(),$('hub').value.trim(),...stops()].filter(Boolean);
+ const text=evidence.join(' ').toLowerCase();
+ const postal=(evidence.join(' ').match(/\b\d{5}\b/g)||[]).map(Number);
+ const inRange=(n,a,b)=>n>=a&&n<=b;
+ const any=fn=>postal.some(fn);
  const has=keys=>keys.some(k=>text.includes(k));
- const postal=digits.map(Number);
- const bangi=postal.some(n=>[43000,43200,43300].includes(n))||has(['bangi','kajang','balakong']);
- const kepong=postal.some(n=>n===52100||n===47000)||has(['kepong','bandar menjalara','sungai buloh']);
- const puchong=postal.some(n=>n>=47100&&n<=47190)||has(['puchong','seri kembangan']);
- const central=postal.some(n=>(n>=40000&&n<=40470)||(n>=46000&&n<=47650))||has(['shah alam','subang','petaling jaya']);
- // More specific outer-zone profiles take precedence over the broad central postcode band.
- if(bangi){const balakong=postal.includes(43300)||text.includes('balakong');const ldp=balakong?'Puchong Selatan':'Petaling Jaya Selatan';const silk=balakong?'Sungai Balak':'Sungai Ramal';return {id:'bangi',name:'Bangi / Kajang / Balakong',plazas:[['LDP',ldp,2],['SILK',silk,2]],total:7.80,note:`LDP ${ldp} ×2 + SILK ${silk} ×2`};}
- if(puchong)return {id:'puchong',name:'Puchong / Seri Kembangan',plazas:[['LDP','Puchong Selatan',2]],total:4.20,note:'LDP Puchong Selatan ×2'};
- if(kepong)return {id:'kepong',name:'Kepong / Bandar Menjalara / Sungai Buloh',plazas:[['LDP','Penchala',2]],total:4.20,note:'LDP Penchala ×2'};
- if(central)return {id:'central',name:'Shah Alam / Subang / Petaling Jaya',plazas:[],total:0,note:'No plazas selected; use toll-free Federal Highway / Persiaran Surian where suitable'};
- return null;
+ const deep=any(n=>inRange(n,43000,43650)||inRange(n,62000,63300))||has(['bangi','kajang','balakong','semenyih','putrajaya','cyberjaya']);
+ const southwest=any(n=>inRange(n,47100,47190)||n===43300||inRange(n,47500,47650))||has(['puchong','seri kembangan','subang jaya','usj','putra heights']);
+ const east=any(n=>inRange(n,53000,56100)||n===68000||n===43100)||has(['cheras','ampang','setapak','wangsa maju','hulu langat']);
+ const north=any(n=>[52100,52200,47000,68100].includes(n))||has(['kepong','bandar menjalara','sungai buloh','selayang','batu caves']);
+ const farNorth=any(n=>inRange(n,48000,48050))||has(['rawang','kundang','kuang']);
+ const west=any(n=>inRange(n,40000,40470)||inRange(n,46000,46990)||inRange(n,47300,47410)||inRange(n,47800,47830))||has(['shah alam','subang bestari','kota damansara','petaling jaya','kelana jaya']);
+ let profile=null;
+ // Deep South takes precedence over the overlapping 43300 South-West band.
+ if(postal.includes(43100)) profile={id:'east',name:'East',plazas:[['LDP','Petaling Jaya Selatan',2],['BESRAYA','Mines Utara',2]],manual:0,total:7.90,note:'LDP Petaling Jaya Selatan ×2 + BESRAYA Mines ×2'};
+ else if(deep) profile={id:'deep-south',name:'Deep South',plazas:[['LDP','Petaling Jaya Selatan',2],['SILK','Sungai Ramal',2]],manual:0,total:7.80,note:'LDP Petaling Jaya Selatan ×2 + SILK Sungai Ramal ×2'};
+ else if(southwest) profile={id:'south-west',name:'South-West',plazas:[['LDP','Petaling Jaya Selatan',2]],manual:0,total:4.20,note:'LDP Petaling Jaya Selatan ×2'};
+ else if(east) profile={id:'east',name:'East',plazas:[['LDP','Petaling Jaya Selatan',2],['BESRAYA','Mines Utara',2]],manual:0,total:7.90,note:'LDP Petaling Jaya Selatan ×2 + BESRAYA Mines ×2'};
+ else if(farNorth) profile={id:'far-north',name:'Far North',plazas:[['GCE','Lagong',2]],manual:2.30,total:5.80,note:'GCE Lagong ×2 (RM3.50) + LATAR manual allowance RM2.30'};
+ else if(north) profile={id:'north',name:'North',plazas:[['LDP','Penchala',2]],manual:0,total:4.20,note:'LDP Penchala ×2'};
+ else if(west) profile={id:'west',name:'West / Local Outer Ring',plazas:[],manual:0,total:0,note:'No plazas selected; toll-free Federal Highway / Persiaran Surian where suitable'};
+ if(profile){
+   // Cross-town safety: add Penchala when North and any South/East evidence coexist.
+   const southEast=deep||southwest||east;
+   if(north&&southEast){
+     profile.plazas=profile.plazas.filter(x=>!(x[0]==='LDP'&&x[1]==='Penchala'));
+     profile.plazas.push(['LDP','Penchala',2]);
+     profile.total+=4.20;
+     profile.name+=' + North cross-town';
+     profile.note+=' + LDP Penchala ×2 cross-town safety allowance';
+   }
+ }
+ return profile;
 }
 function suggestCorridors(){
- // Critical safety reset: never retain selections or quantities from a previous estimate.
+ // Clear every selection, quantity and manual allowance before applying the detected profile.
  resetAllTolls();
+ $('manual').value='0';
  const profile=detectZoneProfile(),out=$('suggestionResult');
- if(!profile){out.textContent='No supported zone matched the delivery stops. All plazas remain unchecked with 0 passes. Check the postcode/address or select plazas manually after reviewing Waze/Google Maps.';return;}
+ if(!profile){calc();out.textContent='No supported corridor matched the Pre-Hub Feeder, Main Collection Hub or Delivery Stops. All plazas remain unchecked, pass counts are 0 and manual allowance is RM0.00.';return;}
  const allPlazas=tollData.map((t,i)=>({t,i}));
+ const selected=[];
  profile.plazas.forEach(([highway,plaza,passes])=>{
    const match=allPlazas.find(x=>x.t[0]===highway&&x.t[1]===plaza);
    if(!match)return;
    const cb=$('tolls').querySelector(`.tick[data-i="${match.i}"]`);
    const qty=$('tolls').querySelector(`[data-q="${match.i}"]`);
-   if(cb&&qty){cb.checked=true;qty.value=String(passes);}
+   if(cb&&qty){cb.checked=true;qty.value=String(passes);selected.push(`${highway} ${plaza} ×${passes}`);}
  });
+ $('manual').value=String(profile.manual||0);
  calc();
- out.innerHTML=`<strong>Detected zone: ${profile.name}</strong><br>${profile.note}<br>Profile toll total: RM${profile.total.toFixed(2)} before contingency. Only the listed plazas were selected.`;
+ out.innerHTML=`<strong>Detected zone: ${profile.name}</strong><br>${profile.note}<br>Profile toll total: RM${profile.total.toFixed(2)} before 10% contingency. Selected: ${selected.length?selected.join('; '):'0 plazas'}. Postcode scan: Pre-Hub Feeder + Main Collection Hub + Delivery Stops only; Home Base and Helper excluded.`;
 }
 $('suggestTolls').onclick=suggestCorridors;
 $('tollSearch').addEventListener('input',e=>{tollSearchText=e.target.value;if(tollSearchText.trim())suggestedCorridors=null;renderTolls();});
