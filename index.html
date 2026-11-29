@@ -295,12 +295,34 @@ function currentRouteRecord(){
 }
 
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+
+let selectedRecordId=null;
 function renderSavedRecords(){
  const records=getRouteRecords().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const host=$('savedRecords');
  if(!records.length){host.textContent='No saved routes yet.';return;}
- host.innerHTML=records.map(r=>`<div style="padding:9px 0;border-bottom:1px solid var(--line)"><strong>${escapeHtml(r.date||'Undated')}</strong><br><span>${escapeHtml(r.corridor||r.route||'Route not recorded')}</span><br>Est. ${Number(r.estimatedKm||0).toFixed(1)} km vs Actual ${r.actualKm==null?'—':Number(r.actualKm).toFixed(1)+' km'}<br>Est. RM${Number(r.estimatedToll||0).toFixed(2)} vs Actual RM${r.actualToll==null?'—':Number(r.actualToll).toFixed(2)}</div>`).join('');
+ host.innerHTML=records.map(r=>`<button type="button" class="secondary saved-route" data-record-id="${escapeHtml(r.id||'')}" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px;border:1px solid var(--line);background:${r.id===selectedRecordId?'var(--pale)':'white'}">
+ <strong>${escapeHtml(r.date||'Undated')}</strong><br>
+ <span>${escapeHtml(r.corridor||r.route||'Route not recorded')}</span><br>
+ Est. ${Number(r.estimatedKm||0).toFixed(1)} km vs Actual ${r.actualKm==null?'—':Number(r.actualKm).toFixed(1)+' km'}
+ <br>Est. RM${Number(r.estimatedToll||0).toFixed(2)} vs Actual RM${r.actualToll==null?'—':Number(r.actualToll).toFixed(2)}
+ <br><small>${r.actualSavedAt?'Completed':'Tap to open this estimate and enter actuals'}</small></button>`).join('');
+ host.querySelectorAll('.saved-route').forEach(btn=>btn.addEventListener('click',()=>loadSavedEstimate(btn.dataset.recordId)));
 }
+function loadSavedEstimate(id){
+ const records=getRouteRecords(),record=records.find(r=>r.id===id);
+ if(!record)return;
+ selectedRecordId=id;
+ $('routeDate').value=record.date||'';
+ $('km').value=record.estimatedKm??'';
+ $('actualKm').value=record.actualKm??localStorage.getItem('smartRouteOptimizerActualKmDraftV1')??'';
+ $('actualToll').value=record.actualToll!=null?Number(record.actualToll).toFixed(2):Number(record.actualTollDraft||0).toFixed(2);
+ quickTollTaps=Array.isArray(record.tollTaps)?record.tollTaps.slice():[];
+ persistQuickTolls();
+ $('recordStatus').textContent=`Loaded estimate from ${record.date}. Add toll taps and enter your final trip-meter reading, then save actual results.`;
+ renderSavedRecords();
+}
+
 const QUICK_TOLL_KEY='smartRouteOptimizerQuickTollV1';
 function readQuickTolls(){try{const v=JSON.parse(localStorage.getItem(QUICK_TOLL_KEY)||'[]');return Array.isArray(v)?v:[];}catch(e){return [];}}
 let quickTollTaps=readQuickTolls();
@@ -308,6 +330,10 @@ function quickTollTotal(){return quickTollTaps.reduce((sum,t)=>sum+Number(t.amou
 function persistQuickTolls(){
  localStorage.setItem(QUICK_TOLL_KEY,JSON.stringify(quickTollTaps));
  const total=quickTollTotal();$('runningToll').textContent='RM'+total.toFixed(2);$('actualToll').value=total.toFixed(2);
+ if(selectedRecordId){
+  const records=getRouteRecords(),idx=records.findIndex(r=>r.id===selectedRecordId);
+  if(idx>=0){records[idx].tollTaps=quickTollTaps.slice();records[idx].actualTollDraft=Number(total.toFixed(2));setRouteRecords(records);}
+ }
 }
 function addQuickToll(amount,label){
  if(!Number.isFinite(amount)||amount<=0)return;
@@ -346,7 +372,8 @@ $('saveEstimate').addEventListener('click',()=>{
  const record=currentRouteRecord(),records=getRouteRecords();
  record.corridor=detectZoneProfile()?.name||'Unclassified route';record.route=routePoints().join(' → ');
  const existing=records.findIndex(r=>r.date===record.date&&!r.actualSavedAt);
- if(existing>=0)records[existing]={...records[existing],...record};else records.push(record);
+ if(existing>=0){records[existing]={...records[existing],...record,id:records[existing].id||('route-'+Date.now())};selectedRecordId=records[existing].id;}
+ else{record.id='route-'+Date.now();record.tollTaps=[];records.push(record);selectedRecordId=record.id;}
  try{setRouteRecords(records);$('recordStatus').textContent=`Estimate saved for ${record.date}: ${record.estimatedKm.toFixed(1)} km and RM${record.estimatedToll.toFixed(2)} estimated toll budget.`;renderSavedRecords();}
  catch(e){$('recordStatus').textContent='Save failed: '+(e&&e.message?e.message:'browser storage unavailable');}
 });
@@ -354,11 +381,13 @@ $('saveActual').addEventListener('click',()=>{
  const actualKm=$('actualKm').value.trim(),actualToll=$('actualToll').value.trim();
  if(!actualKm||!Number.isFinite(Number(actualKm))||Number(actualKm)<0){$('recordStatus').textContent='Enter the final trip-meter reading (km) before saving actual results.';$('actualKm').focus();return;}
  if(!actualToll||!Number.isFinite(Number(actualToll))||Number(actualToll)<0){$('recordStatus').textContent='Enter actual toll paid or use Quick Toll Tap before saving.';$('actualToll').focus();return;}
- const records=getRouteRecords(),date=routeRecordDate(),idx=records.findIndex(r=>r.date===date&&!r.actualSavedAt);
- if(idx<0){$('recordStatus').textContent=`No unsaved estimate found for ${date}. Save the route estimate first.`;return;}
+ const records=getRouteRecords(),date=routeRecordDate();
+ let idx=selectedRecordId?records.findIndex(r=>r.id===selectedRecordId&&!r.actualSavedAt):-1;
+ if(idx<0)idx=records.findIndex(r=>r.date===date&&!r.actualSavedAt);
+ if(idx<0){$('recordStatus').textContent=`No unsaved estimate found for ${date}. Tap a saved estimate first or save a new estimate.`;return;}
  records[idx]={...records[idx],corridor:records[idx].corridor||detectZoneProfile()?.name||'Unclassified route',route:records[idx].route||routePoints().join(' → '),actualKm:Number(actualKm),actualToll:Number(actualToll),actualSavedAt:new Date().toISOString(),completed:true};
  try{
-  setRouteRecords(records);quickTollTaps=[];localStorage.removeItem(QUICK_TOLL_KEY);
+  setRouteRecords(records);selectedRecordId=null;quickTollTaps=[];localStorage.removeItem(QUICK_TOLL_KEY);
   $('runningToll').textContent='RM0.00';$('actualToll').value='0.00';$('actualKm').value='';$('customToll').value='';
   localStorage.removeItem('smartRouteOptimizerActualKmDraftV1');
   $('recordStatus').textContent=`Trip saved for ${date}. Actual ${Number(actualKm).toFixed(1)} km and RM${Number(actualToll).toFixed(2)} toll. Quick Toll Tap reset for the next trip.`;
