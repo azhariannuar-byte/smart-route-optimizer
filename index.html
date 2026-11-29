@@ -15,14 +15,14 @@ label{display:block;font-weight:650;font-size:14px;margin:12px 0 6px}
 input,select{width:100%;padding:13px;border:1px solid #cbd8d0;border-radius:12px;background:white;color:var(--ink);font:inherit}
 button[hidden]{display:none!important}button,.btn{border:0;border-radius:13px;padding:13px 15px;background:var(--green);color:white;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px}
 button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button.gold{background:var(--gold);color:#4c3710}
-.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.stop{display:grid;grid-template-columns:1fr auto;gap:8px;margin:9px 0}.stop button{background:#fae9e8;color:#9c3838;padding:8px 13px}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.stop{display:grid;grid-template-columns:minmax(0,1fr) 105px auto;gap:8px;align-items:center;margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:14px}.stop .stop-address{min-width:0}.stop .stop-postcode{width:100%;min-width:0}.stop .stop-remove{background:#fae9e8;color:#9c3838;padding:8px 12px}.stop-meta{grid-column:1/-1;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}.stop-meta input{width:auto;transform:scale(1.1)}.stop-meta label{margin:0;font-size:12px;font-weight:500}
 .tog{display:flex;align-items:center;gap:9px;margin:10px 0}.tog input{width:auto;transform:scale(1.2)}
 .metric{background:var(--pale);border-radius:15px;padding:14px}.metric small{display:block;color:var(--muted)}.metric strong{font-size:24px}
 .tollrow{display:grid;grid-template-columns:1fr 78px 88px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.tollrow:last-child{border:0}.tollrow input{padding:9px;text-align:center}.tollrow small{display:block;color:var(--muted);font-size:12px}
 .warn{background:#fff5dc;border:1px solid #f0d88d;color:#70561d;border-radius:14px;padding:12px;font-size:13px;line-height:1.5}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.actions button{width:100%}
 #status{margin-top:9px;color:var(--green);font-size:13px}
-@media(max-width:420px){.tollrow{grid-template-columns:1fr 62px 76px}.tollrow input{font-size:14px;padding:8px}.actions{grid-template-columns:1fr}}
+@media(max-width:420px){.stop{grid-template-columns:minmax(0,1fr) 88px auto;gap:6px;padding:8px}.stop input{padding:10px 8px;font-size:13px}.tollrow{grid-template-columns:1fr 62px 76px}.tollrow input{font-size:14px;padding:8px}.actions{grid-template-columns:1fr}}
 </style></head>
 <body>
 <header><h1>Smart Route & Toll Optimizer</h1><p>Plan the loop, budget tolls, then navigate.</p><button id="installApp" class="gold" hidden style="margin-top:14px">Install app</button><p id="installNote" class="sub" style="color:#e3f4ec;margin-top:8px">You can add this app to your home screen from Chrome.</p></header>
@@ -40,7 +40,7 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 <label for="helperAddr">Helper location</label><input id="helperAddr" value="Gugusan Melur D, Kota Damansara, Selangor, Malaysia">
 <label for="preHub">Pre-Hub Feeder Stop (optional)</label><input id="preHub" placeholder="Optional pickup / feeder stop before Konica Minolta">
 <label for="hub">Main collection hub</label><input id="hub" value="Konica Minolta Business Solutions (M) Sdn Bhd, Section 13, Shah Alam, Selangor, Malaysia">
-<label>Delivery stops (company name, address or postcode)</label>
+<label>Delivery stops</label><p class="sub">Enter the navigation address and postcode separately. The postcode is used for toll corridor estimation.</p>
 <div id="stops"></div>
 <button class="secondary" id="add">+ Add delivery stop</button>
 <div class="actions" style="margin-top:14px">
@@ -123,8 +123,15 @@ const tollData=[
 ["BESRAYA","Mines Utara",1.85],["BESRAYA","Mines Selatan",1.85],["BESRAYA","Loke Yew",1.85]
 ];
 let stopCount=0, activeTollFilter='ALL', suggestedCorridors=null, tollSearchText='';
-function addStop(value=""){stopCount++;const wrap=document.createElement('div');wrap.className='stop';wrap.innerHTML=`<input aria-label="Delivery stop ${stopCount}" placeholder="Company / address / postcode" value="${value.replace(/"/g,'&quot;')}"><button type="button" aria-label="Remove stop">×</button>`;wrap.querySelector('button').onclick=()=>{wrap.remove()};$('stops').append(wrap)}
-function stops(){return [...$('stops').querySelectorAll('input')].map(x=>x.value.trim()).filter(Boolean)}
+function addStop(address="",postcode=""){
+ stopCount++;const wrap=document.createElement('div');wrap.className='stop';
+ const safe=x=>String(x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+ wrap.innerHTML=`<input class="stop-address" aria-label="Delivery stop ${stopCount} company or address" placeholder="Company / street address" value="${safe(address)}"><input class="stop-postcode" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" aria-label="Delivery stop ${stopCount} postcode" placeholder="Postcode" value="${safe(postcode)}"><button type="button" class="stop-remove" aria-label="Remove stop">×</button><div class="stop-meta"><input type="checkbox" class="two-way-return" id="returnStop${stopCount}"><label for="returnStop${stopCount}">2-way return via Konica Minolta after deliveries</label></div>`;
+ wrap.querySelector('.stop-remove').onclick=()=>wrap.remove();wrap.querySelector('.stop-postcode').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,5)});$('stops').append(wrap)
+}
+function stopRows(){return [...$('stops').querySelectorAll('.stop')].map(w=>({address:w.querySelector('.stop-address').value.trim(),postcode:w.querySelector('.stop-postcode').value.trim(),returnViaHub:w.querySelector('.two-way-return').checked})).filter(x=>x.address||x.postcode)}
+function stopNavigationValue(stop){if(!stop.address)return stop.postcode;if(!stop.postcode||/\b\d{5}\b/.test(stop.address))return stop.address;return `${stop.address}, ${stop.postcode}`}
+function stops(){return stopRows().map(stopNavigationValue)}
 addStop();addStop();
 function renderTolls(corridors=null){
  if(corridors!==null) suggestedCorridors=corridors;
@@ -138,13 +145,13 @@ function renderTolls(corridors=null){
 }
 function calc(){let known=0;$('tolls').querySelectorAll('.tick:checked').forEach(x=>{let i=+x.dataset.i;let q=+$('tolls').querySelector(`[data-q="${i}"]`).value||0;known+=tollData[i][2]*q});let manual=Math.max(0,+$('manual').value||0),buffer=Math.max(0,+$('buffer').value||0)/100;let total=(known+manual)*(1+buffer);$('knownTotal').textContent='RM'+known.toFixed(2);$('manualTotal').textContent='RM'+manual.toFixed(2);$('grandTotal').textContent='RM'+total.toFixed(2);return {known,manual,total}}
 function routePoints(){
- const home=$('home').value.trim(), helperOn=$('helper').checked, helper=$('helperAddr').value.trim(), feeder=$('preHub').value.trim(), hub=$('hub').value.trim(), deliveries=stops();
+ const home=$('home').value.trim(), helperOn=$('helper').checked, helper=$('helperAddr').value.trim(), feeder=$('preHub').value.trim(), hub=$('hub').value.trim(), rows=stopRows(), deliveries=rows.map(stopNavigationValue);
  const p=[home];
  if(helperOn&&helper)p.push(helper);
  if(feeder)p.push(feeder);
  if(hub)p.push(hub);
  p.push(...deliveries);
- if(hub)p.push(hub); // return to Konica after the final delivery
+ if(hub&&rows.some(x=>x.returnViaHub))p.push(hub); // optional 2-way return via Konica
  if(helperOn&&helper)p.push(helper);
  p.push(home);
  return p.filter(Boolean);
@@ -153,7 +160,7 @@ function mapsUrl(avoidTolls=false){const p=routePoints();const origin=encodeURIC
 
 $('add').onclick=()=>addStop();$('tolls').addEventListener('input',calc);$('manual').addEventListener('input',calc);$('buffer').addEventListener('input',calc);
 $('maps').onclick=()=>window.open(mapsUrl(false),'_blank','noopener');$('mapsNoTolls').onclick=()=>window.open(mapsUrl(true),'_blank','noopener');
-$('waze').onclick=()=>{let p=routePoints();window.open('https://www.waze.com/ul?ll=&navigate=yes&q='+encodeURIComponent(p[0]+' to '+p[1]),'_blank','noopener')};
+$('waze').onclick=()=>{const p=routePoints();const firstLegDestination=p[1]||p[0];window.open('https://www.waze.com/ul?navigate=yes&q='+encodeURIComponent(firstLegDestination),'_blank','noopener')};
 $('copy').onclick=async()=>{let c=calc(),km=+$('km').value||0;let txt=`Estimated route distance: ${km.toFixed(1)} km\nEstimated toll budget (incl. ${$('buffer').value}% buffer): RM${c.total.toFixed(2)}`;try{await navigator.clipboard.writeText(txt);$('status').textContent='Copied. Paste the distance and toll into Delivery Profit Tracker.'}catch(e){$('status').textContent=txt}};
 $('copyRoute').onclick=async()=>{let txt=routePoints().map((p,i)=>`${i+1}. ${p}`).join('\n');try{await navigator.clipboard.writeText(txt);$('status').textContent='Stop sequence copied.'}catch(e){$('status').textContent=txt}};
 
@@ -168,12 +175,13 @@ function resetAllTolls(){
 }
 function detectZoneProfile(){
  // Only these fields are corridor evidence. Home Base and Helper Location are deliberately excluded.
- const evidence=[$('preHub').value.trim(),$('hub').value.trim(),...stops()].filter(Boolean);
- const text=evidence.join(' ').toLowerCase();
- const postal=(evidence.join(' ').match(/\b\d{5}\b/g)||[]).map(Number);
+ const rows=stopRows();
+ const postcodeEvidence=[$('preHub').value.trim(),$('hub').value.trim(),...rows.map(x=>x.postcode)].filter(Boolean);
+ const postal=(postcodeEvidence.join(' ').match(/\b\d{5}\b/g)||[]).map(Number);
+ const text=''; // Corridor classification is postcode-only; address keywords are deliberately ignored.
  const inRange=(n,a,b)=>n>=a&&n<=b;
  const any=fn=>postal.some(fn);
- const has=keys=>keys.some(k=>text.includes(k));
+ const has=keys=>false;
  const deep=any(n=>inRange(n,43000,43650)||inRange(n,62000,63300))||has(['bangi','kajang','balakong','semenyih','putrajaya','cyberjaya']);
  const southwest=any(n=>inRange(n,47100,47190)||n===43300||inRange(n,47500,47650))||has(['puchong','seri kembangan','subang jaya','usj','putra heights']);
  const east=any(n=>inRange(n,53000,56100)||n===68000||n===43100)||has(['cheras','ampang','setapak','wangsa maju','hulu langat']);
@@ -219,7 +227,7 @@ function suggestCorridors(){
  });
  $('manual').value=String(profile.manual||0);
  calc();
- out.innerHTML=`<strong>Detected zone: ${profile.name}</strong><br>${profile.note}<br>Profile toll total: RM${profile.total.toFixed(2)} before 10% contingency. Selected: ${selected.length?selected.join('; '):'0 plazas'}. Postcode scan: Pre-Hub Feeder + Main Collection Hub + Delivery Stops only; Home Base and Helper excluded.`;
+ out.innerHTML=`<strong>Detected zone: ${profile.name}</strong><br>${profile.note}<br>Profile toll total: RM${profile.total.toFixed(2)} before 10% contingency. Selected: ${selected.length?selected.join('; '):'0 plazas'}. Postcode scan: Pre-Hub Feeder + Main Collection Hub + 5-digit postcodes from Pre-Hub Feeder, Main Collection Hub and Delivery Stop postcode boxes only; Home Base and Helper excluded.`;
 }
 $('suggestTolls').onclick=suggestCorridors;
 $('tollSearch').addEventListener('input',e=>{tollSearchText=e.target.value;if(tollSearchText.trim())suggestedCorridors=null;renderTolls();});

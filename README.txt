@@ -24,3 +24,11 @@ New in v10:
 - 10% toll contingency retained; service-worker cache bumped to v10.
 
 Profile totals are planning estimates, not live toll quotes. Confirm the actual route and toll plazas in Waze/Google Maps before driving.
+
+
+Version 11 updates:
+- Delivery stops now have separate Company / Address and 5-digit Postcode fields.
+- Maps and Waze navigation use Company / Address, appending postcode only when needed.
+- Toll corridor estimation reads delivery postcode fields plus Pre-Hub Feeder and Main Collection Hub; Home Base and Helper are excluded.
+- Per-stop 2-way return checkbox optionally adds Konica Minolta after the delivery stops.
+- Service worker cache version bumped to v11.
