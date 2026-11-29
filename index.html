@@ -106,7 +106,7 @@ button.secondary,.btn.secondary{background:var(--pale);color:var(--green)}button
 <div><label for="actualToll">Actual toll paid (RM)</label><input id="actualToll" type="number" min="0" step="0.01" placeholder="Auto-filled by Quick Toll Tap"></div>
 </div>
 <div id="recordStatus" class="sub" aria-live="polite"></div>
-<div class="row" style="align-items:center;margin-top:14px"><h3 style="font-size:15px;margin:0">Saved route records</h3><button type="button" class="secondary" id="copyHistory" style="width:auto">Copy History (CSV)</button></div><div id="savedRecords" class="sub">No saved routes yet.</div>
+<div class="row" style="align-items:center;margin-top:14px;flex-wrap:wrap"><h3 style="font-size:15px;margin:0">Saved route records</h3><button type="button" class="secondary" id="copyHistory" style="width:auto">Copy History (CSV)</button><button type="button" class="secondary" id="deleteAllHistory" style="width:auto">Delete all records</button></div><div id="savedRecords" class="sub">No saved routes yet.</div>
 </section>
 <section class="card">
 <h2>5. Copy to Delivery Profit Tracker</h2>
@@ -278,8 +278,14 @@ document.querySelectorAll('.toll-filter').forEach(btn=>btn.addEventListener('cli
 // Route estimate and actual-result history (local to this browser/device).
 const ROUTE_RECORDS_KEY='smartRouteOptimizerRecordsV1';
 function getRouteRecords(){
-  try{const parsed=JSON.parse(localStorage.getItem(ROUTE_RECORDS_KEY)||'[]');return Array.isArray(parsed)?parsed:[];}
-  catch(e){return [];}
+  try{
+    const parsed=JSON.parse(localStorage.getItem(ROUTE_RECORDS_KEY)||'[]');
+    if(!Array.isArray(parsed))return [];
+    let changed=false;
+    parsed.forEach((r,i)=>{if(!r.id){r.id='route-migrated-'+(r.date||'undated')+'-'+i;changed=true;}});
+    if(changed)localStorage.setItem(ROUTE_RECORDS_KEY,JSON.stringify(parsed));
+    return parsed;
+  }catch(e){return [];}
 }
 function setRouteRecords(records){
   const payload=JSON.stringify(records);
@@ -297,30 +303,45 @@ function currentRouteRecord(){
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 
 let selectedRecordId=null;
+
 function renderSavedRecords(){
  const records=getRouteRecords().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const host=$('savedRecords');
  if(!records.length){host.textContent='No saved routes yet.';return;}
- host.innerHTML=records.map(r=>`<button type="button" class="secondary saved-route" data-record-id="${escapeHtml(r.id||'')}" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px;border:1px solid var(--line);background:${r.id===selectedRecordId?'var(--pale)':'white'}">
+ host.innerHTML=records.map(r=>`<div class="saved-route-card" style="padding:10px 0;border-bottom:1px solid var(--line)">
+ <button type="button" class="secondary saved-route" data-record-id="${escapeHtml(r.id)}" style="display:block;width:100%;text-align:left;padding:12px;border:1px solid var(--line);background:${r.id===selectedRecordId?'var(--pale)':'white'}">
  <strong>${escapeHtml(r.date||'Undated')}</strong><br>
  <span>${escapeHtml(r.corridor||r.route||'Route not recorded')}</span><br>
  Est. ${Number(r.estimatedKm||0).toFixed(1)} km vs Actual ${r.actualKm==null?'—':Number(r.actualKm).toFixed(1)+' km'}
  <br>Est. RM${Number(r.estimatedToll||0).toFixed(2)} vs Actual RM${r.actualToll==null?'—':Number(r.actualToll).toFixed(2)}
- <br><small>${r.actualSavedAt?'Completed':'Tap to open this estimate and enter actuals'}</small></button>`).join('');
- host.querySelectorAll('.saved-route').forEach(btn=>btn.addEventListener('click',()=>loadSavedEstimate(btn.dataset.recordId)));
+ </button>
+ <div class="row" style="gap:8px;margin-top:6px">
+ <button type="button" class="secondary open-saved-route" data-record-id="${escapeHtml(r.id)}">Open estimate / enter actuals</button>
+ <button type="button" class="secondary delete-saved-route" data-record-id="${escapeHtml(r.id)}">Delete</button>
+ </div>
+ </div>`).join('');
+ host.querySelectorAll('.saved-route,.open-saved-route').forEach(btn=>btn.addEventListener('click',()=>loadSavedEstimate(btn.dataset.recordId)));
+ host.querySelectorAll('.delete-saved-route').forEach(btn=>btn.addEventListener('click',()=>{
+  const id=btn.dataset.recordId,records=getRouteRecords(),r=records.find(x=>x.id===id);
+  if(!r||!confirm(`Delete the saved route estimate for ${r.date||'this date'}? This cannot be undone.`))return;
+  setRouteRecords(records.filter(x=>x.id!==id));
+  if(selectedRecordId===id){selectedRecordId=null;quickTollTaps=[];localStorage.removeItem(QUICK_TOLL_KEY);$('runningToll').textContent='RM0.00';$('actualToll').value='0.00';}
+  $('recordStatus').textContent='Saved route record deleted.';renderSavedRecords();
+ }));
 }
 function loadSavedEstimate(id){
  const records=getRouteRecords(),record=records.find(r=>r.id===id);
- if(!record)return;
+ if(!record){$('recordStatus').textContent='That saved estimate could not be found. Refresh the history list.';return;}
  selectedRecordId=id;
  $('routeDate').value=record.date||'';
  $('km').value=record.estimatedKm??'';
- $('actualKm').value=record.actualKm??localStorage.getItem('smartRouteOptimizerActualKmDraftV1')??'';
+ $('actualKm').value=record.actualKm??'';
  $('actualToll').value=record.actualToll!=null?Number(record.actualToll).toFixed(2):Number(record.actualTollDraft||0).toFixed(2);
  quickTollTaps=Array.isArray(record.tollTaps)?record.tollTaps.slice():[];
  persistQuickTolls();
- $('recordStatus').textContent=`Loaded estimate from ${record.date}. Add toll taps and enter your final trip-meter reading, then save actual results.`;
+ $('recordStatus').textContent=`Loaded ${record.date} estimate. Add toll taps, enter final trip-meter km, then tap Save actual results.`;
  renderSavedRecords();
+ $('actualKm').scrollIntoView({behavior:'smooth',block:'center'});
 }
 
 const QUICK_TOLL_KEY='smartRouteOptimizerQuickTollV1';
@@ -365,6 +386,16 @@ $('copyHistory').addEventListener('click',async()=>{
  const csv=lines.join('\r\n');
  try{await navigator.clipboard.writeText(csv);$('recordStatus').textContent=`Copied ${records.length} saved trip record(s) as CSV.`;}
  catch(e){$('recordStatus').textContent='Clipboard unavailable. CSV: '+csv;}
+});
+
+$('deleteAllHistory').addEventListener('click',()=>{
+ const records=getRouteRecords();
+ if(!records.length){$('recordStatus').textContent='There are no saved records to delete.';return;}
+ if(!confirm(`Delete all ${records.length} saved route record(s)? This cannot be undone.`))return;
+ localStorage.removeItem(ROUTE_RECORDS_KEY);localStorage.removeItem(QUICK_TOLL_KEY);
+ quickTollTaps=[];selectedRecordId=null;
+ $('runningToll').textContent='RM0.00';$('actualToll').value='0.00';
+ $('recordStatus').textContent='All saved route records deleted.';renderSavedRecords();
 });
 $('saveEstimate').addEventListener('click',()=>{
  const km=Number($('km').value);
